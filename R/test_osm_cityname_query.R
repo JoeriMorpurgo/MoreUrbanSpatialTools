@@ -1,14 +1,16 @@
-#' Test city name(s) in OSM
+#' Tests city name(s) in OSM
 #'
-#' This function uses geo() to test city name(s) and then checks if the results are OK and which are pot missing or wrong.
+#' This function uses geo() to test city name(s) and then checks if the results are valid. Returns are check for missing coordinates.
 #' NOTE: 
 #' Literature: 
 #' @param cities character vector. Value containing city names
-#' @param map TRUE or FALSE. If map with points of the cities should be shown
+#' @param map TRUE or FALSE. If map is TRUE, a map with points of the cities is shown
 #' @export
+#' @returns tibble (dataframe)
 #' @examples
-#' #diff_gain_loss()
-#' 
+#' \dontrun{
+#' test_osm_cityname_query(c("The Hague, Netherlands", "Utrecht, Netherlands"), map = FALSE)
+#' }
 
 test_osm_cityname_query <- function(cities, map = F){ #for geocoder.
 

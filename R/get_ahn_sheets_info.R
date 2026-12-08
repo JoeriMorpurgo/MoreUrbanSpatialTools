@@ -2,8 +2,14 @@
 #'
 #' @export
 #' @return Returns a sf-object with codes for the AHN tiles and the spatial geometry associated
-#' @examples 
-#' #PLACEHOLDER()
+#' @examples
+#' \dontrun{
+#' library(sf)
+
+#' ahn_tiles <- get_ahn_sheets_info()
+#' print(ahn_tiles)
+#' plot(sf::st_geometry(ahn_tiles))
+#' }
 
 get_ahn_sheets_info <- function() {
     

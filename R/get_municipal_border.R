@@ -1,14 +1,20 @@
-#' Retrieve current or historic municipal border limited to annual temporal resolution
+#' Retrieve current or historic municipal border 
 #'
-#' This function is retrieves the municipal border for either current time (Open Street Maps) or historic (Ohsome). The Ohsome fnction also iteratively check lower administrative levels if no data is found at level 8. This is more robust and will be present in the OSM argument at a later point.
-#' NOTE: 
+#' Retrieves the municipal border for either current time (Open Street Maps) or historic (Ohsome). Iteratively checks lower administrative levels if no data is found at level 8.
+#' NOTE: limited to annual temporal resolution
 #' Literature: 
 #' @param city_name character value. name of a city to retrieve the bbox for.
 #' @param date date/time. Which point in time to retrieve data from Ohsome
 #' @export
+#' @returns A sf vector representing the municipal adminstrative border. A .RDS file is saved in the working directory under MUST_downloaded_data/city_name/municipal_border_year
 #' @examples
-#' #PLACEHOLDER()
-#' 
+#' \dontrun{
+#' border <- get_municipal_border(
+#'   city_name = "The Hague, Netherlands",
+#'   date = "2022-01-01"
+#' )
+#' print(border)
+#' }
 
 
 ############################ get_municipal_border #################

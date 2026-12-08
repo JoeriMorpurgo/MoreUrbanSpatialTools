@@ -2,18 +2,24 @@
 % Please edit documentation in R/assign_time_stack.R
 \name{assign_time_stack}
 \alias{assign_time_stack}
-\title{Takes a .nc or rasterstack that was generated from openEO and assigns time to the stack.}
+\title{Assigns time to the OpenEo spatRaster stack.}
 \usage{
 assign_time_stack(rastStack)
 }
 \arguments{
 \item{rastStack}{terra raster stack from openEO.}
 }
+\value{
+Input stack with time assigned from the names of the stack via the terra::time() function.
+}
 \description{
-Takes a .nc or rasterstack that was generated from openEO and assigns time to the stack.
+Uses the naming scheme from OpenEO to assign a date/time to the time() slot for terra objects. Only applies to spatRaster Stacks.
 }
 \examples{
-#PLACEHOLDER()
-
-
+library(terra)
+stack <- terra::rast(nrows = 5,ncols = 5,nlyrs = 4,vals = runif(5 * 5 * 4))
+days <- c(0, 31, 59, 365)
+names(stack) <- paste0("var_t=", days)
+stack_dated <- assign_time_stack(stack)
+terra::time(stack_dated)
 }

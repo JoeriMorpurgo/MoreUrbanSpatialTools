@@ -2,26 +2,44 @@
 % Please edit documentation in R/get_lulc_ohsome.R
 \name{get_lulc_ohsome}
 \alias{get_lulc_ohsome}
-\title{Retrieves historic LULC data from Ohsome}
+\title{Retrieves historic LULC polygons from Ohsome}
 \usage{
 get_lulc_ohsome(aoi, date, keyval_df = NULL, filepath = NULL)
 }
 \arguments{
-\item{aoi}{SpatRaster, raster, sf or character value. Is the area of interest}
+\item{aoi}{A \code{SpatRaster}, legacy \code{Raster} object, \code{sf}/\code{sfc} object, or character city name defining the area of interest.}
 
-\item{date}{Charater or as.Date. String either containing a year, or a date that is recogninzed by as.Date. Required to pull data from the correct year.}
+\item{date}{Character or \code{Date} coercible via \code{\link[=as.Date]{as.Date()}} specifying the target date/year for the query.}
 
-\item{keyval_df}{dataframe or matrix with 2 columns; 1) key 2) value. A dataframe with colnames (Key; Value) may be provided to pull different data from Ohsome.}
+\item{keyval_df}{Optional \code{data.frame} or matrix with two columns (\code{Key}, \code{Value}) used to build the Ohsome filter expression; defaults to \code{lulc_info}.}
 
-\item{filepath}{character value. Path to folder where the file should be saved as a .gpkg}
+\item{filepath}{Optional character directory path where \verb{<city_name>/lulc<year>.gpkg} is written; defaults to \verb{./MUST_downloaded_data/}.}
+}
+\value{
+A \code{SpatVector} containing a \code{lulc} attribute column for the AOI. Also saves a .gpkg copy to the working directory at MUST_downloaded_data/city_name/lulc_year
 }
 \description{
-This function is a wrapper for ohsome_elements_geometry to retrieve historic LULC data from Ohsome.
-It improves it by making the request robust if it fails for some reason, omit extra data, combines poly and multipolygons, and allows for direct saving to disk.
+Retrieve historic LULC data from Ohsome.
+Retries request if it fails, omit extra data tags, combines poly and multipolygons, and allows for direct saving to disk.
 NOTE:
 Literature:
 }
 \examples{
-#PLACEHOLDER()
+\dontrun{
+library(sf)
 
+aoi_poly <- sf::st_sf(
+  geometry = sf::st_sfc(sf::st_polygon(list(matrix(
+    c(4.29, 52.07, 4.32, 52.07, 4.32, 52.09, 4.29, 52.09, 4.29, 52.07),
+    ncol = 2, byrow = TRUE
+  ))), crs = "EPSG:4326")
+)
+
+lulc_v <- get_lulc_ohsome(aoi = aoi_poly, date = "2023-06-15")
+lulc_v
+
+#alternatively with own keyvalue dataframe
+kv <- data.frame(Key = "landuse", Value = c("forest", "grass"))
+get_lulc_ohsome(aoi = "The Hague", date = "2023-06-15", keyval_df = kv)
+}
 }

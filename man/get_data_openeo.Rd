@@ -2,7 +2,7 @@
 % Please edit documentation in R/get_data_openeo.R
 \name{get_data_openeo}
 \alias{get_data_openeo}
-\title{API request for GEE data}
+\title{Query and download satellite spectral indicators from Copernicus openEO}
 \usage{
 get_data_openeo(
   aoi,
@@ -16,30 +16,59 @@ get_data_openeo(
 )
 }
 \arguments{
-\item{aoi}{an object with an extent}
+\item{aoi}{Spatial object (\code{sf}, \code{SpatRaster}, \code{SpatVector}) or numeric bounding box specifying the geographic region.}
 
-\item{city_name}{character. Name of the city for the data retrieval}
+\item{city_name}{Character. Target city name used for caching and directory organization under \verb{MUST_downloaded_data/<city_name>/<indicator>/}.}
 
-\item{startdate}{date. Start of the requesting images}
+\item{startdate}{Character or \code{Date}. Start date of the query in \code{"YYYY-MM-DD"} format.}
 
-\item{enddate}{date. End of the requesting images}
+\item{enddate}{Character or \code{Date}. End date of the query  in \code{"YYYY-MM-DD"} format.}
 
-\item{satellite}{character value. Sentinel or (future; Landsat)}
+\item{satellite}{Character. Satellite sensor collection to query; currently \code{"sentinel2"} or \code{"landsat"}.}
 
-\item{indicator}{Character value; NDVI (future; EVI or LST)}
+\item{indicator}{Character. Target index/indicator to calculate; choices are \code{"NDVI"}, \code{"EVI"}, \code{"MSAVI"}, \code{"LST"}, or \code{"NDWI"}.}
 
-\item{method}{Character value. max, 90th, median, monthly_max, monthly_90th, monthly_median or none (for all images). 90th indicates the 90th percentile of a pixel value over the time period. Note: none will retrieve massive amounts of images.}
+\item{method}{Character.
+Temporal reduction strategy: \code{"max"}, \code{"90th"}, \code{"median"}, \code{"monthly_max"}, \code{"monthly_90th"}, \code{"monthly_median"}, or \code{"none"} (returns full time series).}
 
-\item{cloud_threshold}{numeric. Standard at 50.}
+\item{cloud_threshold}{Numeric in \verb{[0, 100]}. Maximum allowable scene/pixel cloud cover percentage for Sentinel-2 filtering. Defaults to \code{80}.}
+}
+\value{
+A \code{SpatRaster} (single layer for temporal summaries, multi-layer stack or NetCDF structure for time series).
 }
 \description{
-This function works with openeo to request data via API requests to R.
+Connects to the Copernicus Data Space Ecosystem (\code{openeo}) back-end, loads
+Sentinel-2 L2A or Landsat collections over a spatial and temporal extent,
+masks clouds/invalid pixels, computes spectral indices (\code{NDVI}, \code{EVI},
+\code{MSAVI}, \code{LST}, \code{NDWI}), aggregates temporally, writes GeoTIFF or NetCDF
+outputs to \verb{MUST_downloaded_data/<city_name>/<indicator>/}, and returns a
+\code{SpatRaster}.
 }
 \details{
-NOTE: https://openeo.dataspace.copernicus.eu/ For Sentinel2 data is harmonizes the values before and after baseline shift occuring in 2025.
+NOTE: https://openeo.dataspace.copernicus.eu/
 Literature:
 }
 \examples{
-#get_openeo_data()
+\dontrun{
+library(sf)
 
+aoi_poly <- sf::st_sf(
+  geometry = sf::st_sfc(sf::st_polygon(list(matrix(
+    c(4.28, 52.06, 4.33, 52.06, 4.33, 52.10, 4.28, 52.10, 4.28, 52.06),
+    ncol = 2, byrow = TRUE
+  ))), crs = "EPSG:4326")
+)
+
+ndvi_med <- get_data_openeo(
+  aoi = aoi_poly,
+  city_name = "TheHague",
+  startdate = "2023-06-01",
+  enddate = "2023-08-31",
+  satellite = "sentinel2",
+  indicator = "NDVI",
+  method = "median",
+  cloud_threshold = 50
+)
+ndvi_med
+}
 }

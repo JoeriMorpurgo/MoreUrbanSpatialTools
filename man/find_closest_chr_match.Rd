@@ -14,12 +14,16 @@ find_closest_chr_match(max.dist = 0.9, stringX = NULL, stringY = NULL)
 
 \item{stringY}{Character values; A vector containing the multiple character values of which you want to find the most similar to stringX.}
 }
+\value{
+A character value that best fit stringX from stringY
+}
 \description{
-This function is an iterative wrapper around agrep. It matches strings and does so until a best answer is found.
+An iterative wrapper around agrep, matching strings to a best fit.
 NOTE:
 Literature:
 }
 \examples{
-#find_closest_chr_match()
-
+candidates <- c("Amsterdam", "Rotterdam", "The Hague", "Utrecht")
+idx <- find_closest_chr_match(stringX = "the hauge", stringY = candidates)
+candidates[idx]
 }

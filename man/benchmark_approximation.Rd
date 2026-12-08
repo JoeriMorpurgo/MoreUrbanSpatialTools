@@ -2,10 +2,7 @@
 % Please edit documentation in R/benchmark_approximation.R
 \name{benchmark_approximation}
 \alias{benchmark_approximation}
-\title{Temporal remote sensing data often has NA by cloud and other types of masking.
-This function approximates linear, spline, HANTS and median normalized difference to asses performance of these methods.
-It returns a small data frame with the performance of approximation with Mean Absolute Error (MAE), Root Mean Square Error (RMSE), Bias and R-squared (R2).
-Optionally, users can get a smoothScatter for the fit of the approximated against the real values.}
+\title{Benchmark gap-filling methods on a time-series \code{SpatRaster} stack}
 \usage{
 benchmark_approximation(
   stack,
@@ -23,35 +20,66 @@ benchmark_approximation(
 )
 }
 \arguments{
-\item{stack}{stack. Stack of rasters that need to be interpolated.}
+\item{stack}{A \code{SpatRaster} time-series stack to evaluate.}
 
-\item{methods}{character vector. Names of the method to approximate NAs.Available are c("linear","spline","HANTS","ND").}
+\item{methods}{Character vector of interpolation methods from \code{c("linear", "spline", "HANTS", "ND")}.}
 
-\item{HANTS_freq}{Integer. Frequency parameter for HANTS interpolation.  Should be the frequency of phenology.}
+\item{HANTS_freq}{Integer. Integer. Harmonic phenology frequency passed to \code{HANTS_stack()}. Should be the frequency of phenology.}
 
-\item{max_gap}{integer defaults to 4. Number of NA consequetively allowed before returning the original values of the pixel. Applies to HANTS and spline}
+\item{max_gap}{Integer. Maximum consecutive \code{NA} steps allowed before returning original pixel values (default \code{5}).}
 
-\item{max_NA_prop}{numeric defaults to 0.5. Proportion of maximimum NAs allowed per pixel for calculcations. Applies to HANTS and spline}
+\item{max_NA_prop}{Numeric. Maximum proportion of \code{NA} values per pixel allowed for interpolation (default \code{0.5}). Applies to HANTS and Spline.}
 
-\item{maxVal}{numeric. Maximum value allowed by spline interpolation. Values higher will become maxVal.}
+\item{maxVal}{Numeric. Upper bound for spline clamping (default \code{1}).}
 
-\item{minVal}{numeric. Minimum value allowed by spline interpolation. Values lower will become minVal.}
+\item{minVal}{Optional numeric. Lower bound for spline clamping.}
 
-\item{prop_NA}{numeric (0-1). Defaults to 0.1. Proportion of non-NA cells to artificially mask}
+\item{prop_NA}{Numeric in \verb{[0, 1]}. Proportion of valid cells artificially masked per layer (default \code{0.1}).}
 
-\item{seed}{integer. defaults to random, but can be set to be reproducable.}
+\item{seed}{Optional integer random seed for reproducible masking (default \code{43}).}
 
-\item{verbose}{logical. True to get extra status updates.}
+\item{verbose}{Logical. Print progress messages (default \code{FALSE}).}
 
-\item{ncore}{integer. Number of cores to be used in calculations}
+\item{ncore}{Integer. Number of cores for spline interpolation (default \code{1}).}
 
-\item{figure_path}{character. defaults to NULL. Set to path to save a smoothScatter figure between approximate values and true values.}
+\item{figure_path}{Optional character prefix path to save \code{smoothScatter} diagnostic PNGs per method.}
+}
+\value{
+A named list containing \code{metrics} (data frame of error statistics and quantiles)
+and the interpolated \code{SpatRaster} stacks for each selected method plus \code{stack_pred_ensemble}
 }
 \description{
+Artificially masks a fraction of valid cells across a time-series
+\code{SpatRaster} stack, reconstructs missing values using selected methods
+(\code{"linear"}, \code{"spline"}, \code{"HANTS"}, \code{"ND"}) plus an inverse-error/R2
+weighted ensemble, and reports accuracy metrics (MAE, RMSE, Bias, R2, and
+error quantiles) alongside interpolated raster stacks.
+}
+\details{
 NOTE: This function can run into std::bad_alloc errors. Reducing terraOptions(mem_frac) tends to help.
 Literature:
 }
 \examples{
-#PLACEHOLDER()
+\dontrun{
+library(terra)
 
+set.seed(123)
+r_list <- lapply(1:12, function(m) {
+  terra::rast(
+    nrows = 20, ncols = 20, xmin = 0, xmax = 20, ymin = 0, ymax = 20,
+    crs = "EPSG:28992",
+    vals = pmin(pmax(0.45 + 0.25 * sin(2 * pi * (m - 3) / 12) + rnorm(400, 0, 0.03), 0), 1)
+  )
+})
+ts_stack <- terra::rast(r_list)
+
+bench <- benchmark_approximation(
+  stack = ts_stack,
+  methods = c("linear", "spline", "ND"),
+  HANTS_freq = 1,
+  prop_NA = 0.2,
+  seed = 43
+)
+bench$metrics
+}
 }

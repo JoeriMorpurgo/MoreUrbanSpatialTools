@@ -2,7 +2,7 @@
 % Please edit documentation in R/spline_pixel.R
 \name{spline_pixel}
 \alias{spline_pixel}
-\title{Spline interpolation for a vector. Allows for setting a max gap and NA proportion for the vector. Moreover, there is also a clamp for both minimum and maximum values.}
+\title{Spline interpolation for a vector.}
 \usage{
 spline_pixel(y, max_gap = 5, max_NA_prop = 0.5, maxVal = NULL, minVal = NULL)
 }
@@ -17,11 +17,20 @@ spline_pixel(y, max_gap = 5, max_NA_prop = 0.5, maxVal = NULL, minVal = NULL)
 
 \item{minVal}{Numeric (defaults to NULL). Minimum value allowed for interpolation}
 }
+\value{
+Numeric vector. Predicted time series
+}
 \description{
+Allows for setting a max gap and NA proportion for the vector. These can be helpful to not predict time-series values in very data-spare pixels
+Also allows for clamping minimum and maximum values if the user has an idea of what values should be considered the minimum and maximum reasonable value.
+}
+\details{
 NOTE:
 Literature:
 }
 \examples{
-#PLACEHOLDER()
-
+t <- 1:12
+y <- 0.5 + 0.25 * sin(2 * pi * (t - 3) / 12)
+y[c(5, 6)] <- NA
+spline_pixel(y, max_gap = 5, max_NA_prop = 0.5, minVal = 0, maxVal = 1)
 }

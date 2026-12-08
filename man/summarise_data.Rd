@@ -2,7 +2,7 @@
 % Please edit documentation in R/summarise_data.R
 \name{summarise_data}
 \alias{summarise_data}
-\title{Summarise data that was processed via process_data()}
+\title{Summarise processed data to vegetation coverage, connectivity, and change statistics}
 \usage{
 summarise_data(
   VIstack = NULL,
@@ -18,37 +18,66 @@ summarise_data(
 )
 }
 \arguments{
-\item{VIstack}{OPTIONAL spatRaster stack. Stack that is to be used for the calculations}
+\item{VIstack}{Optional \code{SpatRaster} stack. If supplied, used directly for
+\code{VItoDensity()} conversion instead of loading scenario stacks from disk.
+Defaults to \code{NULL}}
 
-\item{city_name}{character value. Name of a city and country to retrieve data for. Format should be "city, country".}
+\item{city_name}{Character. City and country formatted as \code{"City, Country"}
+matching the cache and output directory under \verb{./MUST_downloaded_data/}.}
 
-\item{VI}{Character value(s). Name of the VI(s) to use during processing. Can be one or more of the following c("NDVI","EVI","MSAVI"), defaults to all three.}
+\item{VI}{Character vector. Vegetation index names to process; one or more of
+\code{c("NDVI", "EVI", "MSAVI")} (default \code{c("NDVI", "EVI", "MSAVI")}).}
 
-\item{scenarios}{Integer(s). Available options range from -2 - 2. Defaults to 0, reflecting base approximations for NA values.}
+\item{scenarios}{Integer vector. Scenario indices in \code{-2:2} (default \code{0},
+mapped to \code{"base"}).}
 
-\item{VIt_min}{Numeric or character value. Providing a numeric value sets the minimum threshold value for estimating vegetation coverage. For character, the following are possible c("w_youden","youden","95sens"), per which calculates and uses the median value across the VIt estimated for the city, vegetation indicator and border used in the VIt estimation in the process_data() function}
+\item{VIt_min}{Numeric or character. Minimum vegetation index threshold or
+threshold selection rule (\code{"w_youden"}, \code{"youden"}, or \code{"95sens"}) used to
+query median thresholds from \code{data_VIt.csv} (default \code{"w_youden"}).}
 
-\item{processBorder}{Either or both c("u","m"). Relate to the border used for analysis in process_data and the used VIt_min.}
+\item{processBorder}{Character vector. Border type(s) to evaluate: \code{"u"}
+(urban border), \code{"m"} (municipal border), or both (default \code{c("u", "m")}).}
 
-\item{mask}{spatVector. Masks the data by the provided spatVector to further restrict the analysis.}
+\item{mask}{Optional \code{SpatVector}. Additional boundary used to mask
+vegetation stacks prior to summary calculations. Defaults to \code{NULL}.}
 
-\item{TotalVegetationCoverage}{logical. TRUE (default) to estimate Total vegetation coverage for the stack.}
+\item{TotalVegetationCoverage}{Logical. If \code{TRUE}, computes mean vegetation
+coverage time series and writes CSV output to \verb{result/tvc/} (default \code{TRUE}).}
 
-\item{connectivityAnalysis}{logical. TRUE (default) to assess connectivity of Largest Patch Index and Aggregation Index across the borders at >30\%, 50\% and 70\% of vegetation coverage.}
+\item{connectivityAnalysis}{Logical. If \code{TRUE}, calculates class-level LPI
+and AI metrics across \code{0.3}, \code{0.5}, and \code{0.7} coverage thresholds in
+parallel and writes CSV output to \verb{result/connectivity/} (default \code{TRUE}).}
 
-\item{deltaStatistics}{logical. TRUE (default) to assess the magnitude changes of VI in relationship to the urban border. Creates Moran's I table and pixel counts of delta per magnitude bin (per 0.1) per distance bin (per 0.1; where 0 is urban border and 1 is urban core)}
+\item{deltaStatistics}{Logical. If \code{TRUE}, computes annual change rasters,
+magnitude-by-distance cross-tabulations, and Moran's I spatial
+autocorrelation under \verb{result/global_stats/} and \verb{result/deltaStats/}
+(default \code{TRUE}).}
 }
 \value{
-placeholder
+Status message printed via \code{message()} after writing the requested summary CSV
+tables under \verb{./MUST_downloaded_data/<city_name>/result/}.
 }
 \description{
-This function is a wrapper around several functions in the MUST package.
-The intended use is to provide standard the data processing part.
-}
-\details{
+Converts processed vegetation index scenario stacks into fractional cover
+(\code{FcV}) using \code{VItoDensity()}, masks by urban/municipal borders (and an
+optional custom mask), and computes total vegetation coverage, landscape
+connectivity metrics (\code{lsm_c_lpi} and \code{lsm_c_ai}), and annual change/Moran's I
+summaries under \verb{./MUST_downloaded_data/<city_name>/result/}.
+
 NOTE:
 Literature:
 }
 \examples{
-#PLACEHOLDER()
+\dontrun{
+summarise_data(
+  city_name = "The Hague, Netherlands",
+  VI = "NDVI",
+  scenarios = 0,
+  VIt_min = "w_youden",
+  processBorder = "u",
+  TotalVegetationCoverage = TRUE,
+  connectivityAnalysis = FALSE,
+  deltaStatistics = FALSE
+)
+}
 }

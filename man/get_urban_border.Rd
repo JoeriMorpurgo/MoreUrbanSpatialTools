@@ -2,7 +2,7 @@
 % Please edit documentation in R/get_urban_border.R
 \name{get_urban_border}
 \alias{get_urban_border}
-\title{Define urban border}
+\title{Estimates urban border from LULC data}
 \usage{
 get_urban_border(
   city_name = NULL,
@@ -16,28 +16,49 @@ get_urban_border(
 )
 }
 \arguments{
-\item{city_name}{character value. Name of a city. This should correspond exactly to the name used in other functions of the package.}
+\item{city_name}{Character. City name matching the package cache structure.}
 
-\item{date}{character value. Which date/time to retrieve data from cache.}
+\item{date}{Character or numeric. Date or year used for cache lookup and output naming.}
 
-\item{bufferSize}{numeric value. Defaults to 500, user input needs to be divisible by 10. This indicate meters size of the circular moving average window to define urban border.}
+\item{bufferSize}{Numeric. Moving-window diameter in meters (divisible by 10; default \code{500}).}
 
-\item{thresholdUrban}{numeric proportional value. Between 0-1 (defaults to 0.5). This value indicates the threshold proportion for the moving window to be considered urban. i.e. 0.5 will classify a cell as urban when 50\% of the cells from the buffer are classified as urban.}
+\item{thresholdUrban}{Numeric. Minimum urban proportion in \verb{[0, 1]} required within the window (default \code{0.5}).}
 
 \item{gap_bridge_distance}{numeric value. Defaults to 1000, user input needs to be divisible by 10. Indicating meters, that borders will grow and shrink with the intend to close gaps. The basic value of this is 1000 (1km), which relates to approx 15min walking. This makes strips of lands classified as non-urban in the city (parks, nature reserves, etc.) that span 2 km urban, but does not affect anything else.}
 
-\item{gap_filling}{Logical. TRUE indicates to fill gaps within the urban border after all other operations. This may help with large parks or non-urban classified land.}
+\item{gap_filling}{Logical. Whether to fill interior gaps in the urban boundary (default \code{TRUE}).}
 
 \item{LULC}{.tif. Map from Terra having LULC. The following LULC cats are recoginized as non-urban c("agriculture", "water", "river", "canal", "stream", "sea", "natural", "Green buffer zones").}
 
-\item{save}{FALSE or path. Where to save the define urban border. Defaults to T to save border in the standard folder. F to no save. Define path (character) to  place to in particular folder.}
+\item{save}{Logical or character. \code{TRUE} saves to the default cache folder, \code{FALSE} skips saving, or a character path writes directly to that file.}
+}
+\value{
+A \code{SpatVector} representing the estimated urban border.
 }
 \description{
-This function take the LULC file, creates a binary raster of urban environment through excluding green LULC. After it fill gaps between urban cell up to 1km and then define the urban border as 50\% of space having a urban LULC in either (default) 500m, 300m or 1000m moving window. NOTE: 1000m will be slow, and can crash, for larger cities.
+Creates a binary urban mask by excluding non-urban LULC classes, closes
+short gaps using morphological opening/closing, applies a circular focal
+proportion filter, and returns the resulting urban boundary as a \code{SpatVector}.
 NOTE:
 Literature:
 }
 \examples{
-#PLACEHOLDER()
+\dontrun{
+library(terra)
 
+p_urb <- terra::as.polygons(terra::ext(4.29, 4.32, 52.06, 52.09), crs = "EPSG:4326")
+p_grn <- terra::as.polygons(terra::ext(4.32, 4.34, 52.06, 52.09), crs = "EPSG:4326")
+lulc_v <- rbind(p_urb, p_grn)
+lulc_v$lulc <- c("commercial", "forest")
+
+ub <- get_urban_border(
+  city_name = "TheHague",
+  date = "2023",
+  bufferSize = 200,
+  gap_bridge_distance = 200,
+  LULC = lulc_v,
+  save = FALSE
+)
+ub
+}
 }

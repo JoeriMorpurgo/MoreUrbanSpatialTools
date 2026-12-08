@@ -2,9 +2,11 @@
 #'
 #' @param verbose Number. 0-3 to indicate the level of verbosity from req_perform()
 #' @export
+#' @returns Message on Ohsome API status
 #' @examples
-#' #PLACEHOLDER()
-#' 
+#' \dontrun{
+#' test_ohsome_api(verbose = 0)
+#' }
 
 test_ohsome_api <- function(verbose = 3){
 

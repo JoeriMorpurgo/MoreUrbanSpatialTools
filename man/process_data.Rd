@@ -2,7 +2,7 @@
 % Please edit documentation in R/process_data.R
 \name{process_data}
 \alias{process_data}
-\title{Processes data that was retrieved via collect_data()}
+\title{Process cached remote sensing, boundary, and LULC data}
 \usage{
 process_data(
   city_name,
@@ -14,30 +14,48 @@ process_data(
 )
 }
 \arguments{
-\item{city_name}{character value. name of a city and country to retrieve data for. Format should be "city, country".}
+\item{city_name}{Character. City and country formatted as \code{"City, Country"} matching the cache directory under \verb{./MUST_downloaded_data/}.}
 
-\item{VI}{Character value(s). Name of the VI(s) to use during processing. Can be one or more of the following c("NDVI","EVI","MSAVI"), defaults to all three.}
+\item{VI}{Character vector. Vegetation indices to process; one or more of \code{c("NDVI", "EVI", "MSAVI")} (default \code{c("NDVI", "EVI", "MSAVI")}).}
 
-\item{VI_interval}{Character value. Either c("monthly","aggregated","none") to indicate the temporal aggregation of the VI data. Defaults to finding the most abundant monthly or aggregated files.}
+\item{VI_interval}{Optional character. Temporal interval filter: \code{"monthly"},
+\code{"aggregated"}, or \code{"none"}. If \code{NULL}, infers the most common interval
+present in cached files.}
 
-\item{VI_method}{Character value. Name of the method used for temporally aggregating. Defaults to most abundant files present. Accepted values are c("max","median","90th","none").}
+\item{VI_method}{Optional character. Temporal aggregation method filter:
+\code{"max"}, \code{"median"}, \code{"90th"}, or \code{"none"}. If \code{NULL}, infers the most
+abundant aggregation method present.}
 
-\item{VIt_min}{Character or numeric value. Numeric indicates a constant for the VI in the order of the VI parameter. Alternatively, provide a character value such as "dynamic" for estimation of VIt.}
+\item{VIt_min}{Character or numeric. Threshold estimation mode (default
+\code{"w_youden"}) or numeric constant(s) used for clamping VI stacks.}
 
-\item{VIt_range}{Numeric vector. Vector numbers relating the growing season which are used to estimate the Vegetation Index Thresholds (VIt). For example c(5,6,7,8,9) or 5:9. Not applicable for annually aggregated data.}
+\item{VIt_range}{Optional numeric vector of month numbers (e.g., \code{5:9})
+defining the growing season for monthly or unaggregated VI series.}
 }
 \value{
-placeholder
+\code{NULL} invisibly; writes threshold tables (\code{data_VIt.csv}),
+\code{VItoDensity} outputs, approximation benchmark metrics, and base/scenario
+GeoTIFFs under \verb{./MUST_downloaded_data/<city_name>/result/}.
 }
 \description{
-This function is a wrapper around several functions in the MUST package.
-The intended use is to provide standard the data processing part.
-}
-\details{
+Locates cached VI files and municipal/LULC layers under
+\verb{./MUST_downloaded_data/<city_name>/}, derives annual urban borders,
+estimates Vegetation Index thresholds (\code{VIt}) via \code{VItoDensity()}, fills
+missing time steps, benchmarks gap-filling methods, and writes base and
+RMSE/bias-adjusted scenario rasters to disk.
+
 NOTE:
 Literature:
 }
 \examples{
-#PLACEHOLDER()
-
+\dontrun{
+process_data(
+  city_name = "The Hague, Netherlands",
+  VI = c("NDVI", "MSAVI"),
+  VI_interval = "monthly",
+  VI_method = "monthly_median",
+  VIt_min = "w_youden",
+  VIt_range = 5:9
+)
+}
 }

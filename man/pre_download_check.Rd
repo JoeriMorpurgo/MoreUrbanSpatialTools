@@ -2,22 +2,37 @@
 % Please edit documentation in R/pre_download_check.R
 \name{pre_download_check}
 \alias{pre_download_check}
-\title{Checks if files are in cache and retrieves if present.}
+\title{Checks and retrieves files from cache from \code{MUST_downloaded_data}}
 \usage{
 pre_download_check(city_name, object, subfolder = NULL)
 }
 \arguments{
-\item{city_name}{folder to check in the MUST_downloaded_data folder.}
+\item{city_name}{Character. City subdirectory inside \code{MUST_downloaded_data}.}
 
-\item{object}{file to retrieve}
+\item{object}{Character. File name or pattern used to match cached files.}
 
-\item{subfolder}{sub-folder to look for the object}
+\item{subfolder}{Optional character. Subdirectory inside \verb{<city_name>}.}
+}
+\value{
+The loaded spatial or R object if found in cache, or \code{NULL} if missing.
 }
 \description{
-Checks if files are in cache and retrieves if present.
+Checks and retrieves files from cache from \code{MUST_downloaded_data}
 }
 \examples{
-#PLACEHOLDER()
+td <- file.path(tempdir(), "must_cache_ex")
+dir.create(td, recursive = TRUE, showWarnings = FALSE)
 
+# Write a sample GeoPackage into a temporary folder and read with terra
+v <- terra::vect(
+  "POLYGON ((4.29 52.07, 4.32 52.07, 4.32 52.09, 4.29 52.09, 4.29 52.07))",
+  crs = "EPSG:4326"
+)
+gpkg_path <- file.path(td, "lulc2023.gpkg")
+terra::writeVector(v, gpkg_path, overwrite = TRUE)
+terra::vect(gpkg_path)
 
+\dontrun{
+pre_download_check("TheHague", object = "lulc2023")
+}
 }

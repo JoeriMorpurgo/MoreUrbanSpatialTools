@@ -2,18 +2,43 @@
 % Please edit documentation in R/merge_osm_polygons.R
 \name{merge_osm_polygons}
 \alias{merge_osm_polygons}
-\title{Helper function to make OSM/Ohsome output consistent}
+\title{Combine OSM polygon and multipolygon features into one \code{sf} object}
 \usage{
 merge_osm_polygons(osmdata_obj)
 }
 \arguments{
-\item{osmdata_obj}{osm_output. The output from OSM API request.}
+\item{osmdata_obj}{An \code{osmdata} list object containing \code{osm_polygons} and/or \code{osm_multipolygons}.}
+}
+\value{
+A combined \code{sf} object, or \code{NULL} if neither polygon slot is present.
 }
 \description{
-This function takes POLYGON and MULTIPOLYGON and unifies it to polygons.
+Extracts \code{osm_polygons} and \code{osm_multipolygons} from an \code{osmdata} object,
+aligns their shared attribute columns, and combines them with \code{\link[dplyr:bind_rows]{dplyr::bind_rows()}}.
 NOTE:
 Literature:
 }
 \examples{
-#merge_osm_polygons()
+library(sf)
+
+p1 <- sf::st_sf(
+  osm_id = "1",
+  name = "Park A",
+  geometry = sf::st_sfc(sf::st_polygon(list(matrix(
+    c(0, 0, 1, 0, 1, 1, 0, 1, 0, 0),
+    ncol = 2, byrow = TRUE
+  ))))
+)
+mp1 <- sf::st_sf(
+  osm_id = "2",
+  extra_col = "only_multi",
+  geometry = sf::st_sfc(sf::st_multipolygon(list(list(matrix(
+    c(2, 2, 3, 2, 3, 3, 2, 3, 2, 2),
+    ncol = 2, byrow = TRUE
+  )))))
+)
+
+osm_mock <- list(osm_polygons = p1, osm_multipolygons = mp1)
+merged <- merge_osm_polygons(osm_mock)
+merged
 }

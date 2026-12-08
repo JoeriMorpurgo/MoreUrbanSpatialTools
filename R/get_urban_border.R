@@ -1,20 +1,39 @@
-#' Define urban border
+#' Estimates urban border from LULC data
 #'
-#' This function take the LULC file, creates a binary raster of urban environment through excluding green LULC. After it fill gaps between urban cell up to 1km and then define the urban border as 50% of space having a urban LULC in either (default) 500m, 300m or 1000m moving window. NOTE: 1000m will be slow, and can crash, for larger cities.
+#' Creates a binary urban mask by excluding non-urban LULC classes, closes
+#' short gaps using morphological opening/closing, applies a circular focal
+#' proportion filter, and returns the resulting urban boundary as a `SpatVector`.
 #' NOTE: 
 #' Literature: 
-#' @param city_name character value. Name of a city. This should correspond exactly to the name used in other functions of the package.
-#' @param date character value. Which date/time to retrieve data from cache.
-#' @param bufferSize numeric value. Defaults to 500, user input needs to be divisible by 10. This indicate meters size of the circular moving average window to define urban border.
-#' @param thresholdUrban numeric proportional value. Between 0-1 (defaults to 0.5). This value indicates the threshold proportion for the moving window to be considered urban. i.e. 0.5 will classify a cell as urban when 50% of the cells from the buffer are classified as urban.
+#' @param city_name Character. City name matching the package cache structure.
+#' @param date Character or numeric. Date or year used for cache lookup and output naming.
+#' @param bufferSize Numeric. Moving-window diameter in meters (divisible by 10; default `500`).
+#' @param thresholdUrban Numeric. Minimum urban proportion in `[0, 1]` required within the window (default `0.5`).
 #' @param gap_bridge_distance numeric value. Defaults to 1000, user input needs to be divisible by 10. Indicating meters, that borders will grow and shrink with the intend to close gaps. The basic value of this is 1000 (1km), which relates to approx 15min walking. This makes strips of lands classified as non-urban in the city (parks, nature reserves, etc.) that span 2 km urban, but does not affect anything else.
-#' @param gap_filling Logical. TRUE indicates to fill gaps within the urban border after all other operations. This may help with large parks or non-urban classified land.
+#' @param gap_filling Logical. Whether to fill interior gaps in the urban boundary (default `TRUE`).
 #' @param LULC .tif. Map from Terra having LULC. The following LULC cats are recoginized as non-urban c("agriculture", "water", "river", "canal", "stream", "sea", "natural", "Green buffer zones").
-#' @param save FALSE or path. Where to save the define urban border. Defaults to T to save border in the standard folder. F to no save. Define path (character) to  place to in particular folder.
+#' @param save Logical or character. `TRUE` saves to the default cache folder, `FALSE` skips saving, or a character path writes directly to that file.
 #' @export
+#' @returns A `SpatVector` representing the estimated urban border.
 #' @examples
-#' #PLACEHOLDER()
-#' 
+#' \dontrun{
+#' library(terra)
+#'
+#' p_urb <- terra::as.polygons(terra::ext(4.29, 4.32, 52.06, 52.09), crs = "EPSG:4326")
+#' p_grn <- terra::as.polygons(terra::ext(4.32, 4.34, 52.06, 52.09), crs = "EPSG:4326")
+#' lulc_v <- rbind(p_urb, p_grn)
+#' lulc_v$lulc <- c("commercial", "forest")
+#'
+#' ub <- get_urban_border(
+#'   city_name = "TheHague",
+#'   date = "2023",
+#'   bufferSize = 200,
+#'   gap_bridge_distance = 200,
+#'   LULC = lulc_v,
+#'   save = FALSE
+#' )
+#' ub
+#' }
 
 ####################### get_urban_aoi #####################
 get_urban_border <- function(city_name = NULL,

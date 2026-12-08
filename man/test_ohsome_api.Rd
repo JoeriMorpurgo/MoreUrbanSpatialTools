@@ -9,10 +9,14 @@ test_ohsome_api(verbose = 3)
 \arguments{
 \item{verbose}{Number. 0-3 to indicate the level of verbosity from req_perform()}
 }
+\value{
+Message on Ohsome API status
+}
 \description{
 Test Ohsome V2 API with minimal request to see if servers are OK
 }
 \examples{
-#PLACEHOLDER()
-
+\dontrun{
+test_ohsome_api(verbose = 0)
+}
 }

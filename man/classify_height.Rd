@@ -2,7 +2,7 @@
 % Please edit documentation in R/classify_height.R
 \name{classify_height}
 \alias{classify_height}
-\title{Classifying height and proportionalise to template}
+\title{Classifying height proportional to a template spatRaster}
 \usage{
 classify_height(clean_dhm, template)
 }
@@ -10,6 +10,9 @@ classify_height(clean_dhm, template)
 \item{clean_dhm}{A raster representing a digital height model.}
 
 \item{template}{A raster (of coarser resolution) that can be used to calculate proportions per height class.}
+}
+\value{
+A terra spatRaster with three layers indicating the proportion of a certain height class (1) 0-1m (grass), 2) 1-5m (shrub), 3) 5+m (wooded)).
 }
 \description{
 This function takes a raster representing height and a template to generate three rasters of proportional grass, shrub and trees.
@@ -19,6 +22,8 @@ NOTE:
 Literature: CUGIC: The Consolidated Urban Green Infrastructure Classification for assessing ecosystem services and biodiversity, https://doi.org/10.1016/j.landurbplan.2023.104726
 }
 \examples{
-#classify_height()
-
+library(terra)
+clean_dhm <- terra::rast(nrows = 4, ncols = 4, vals = c(0.2, 2.5, 8.0, -0.5))
+template <- terra::rast(nrows = 2, ncols = 2, vals = 1)
+prop_layers <- classify_height(clean_dhm, template)
 }

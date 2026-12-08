@@ -2,7 +2,7 @@
 % Please edit documentation in R/HANTS_pixel.R
 \name{HANTS_pixel}
 \alias{HANTS_pixel}
-\title{HANTS curve for a vector or 1 pixel in a raster stack. Requires at least half of pixels to have values.}
+\title{HANTS curve for a vector or 1 pixel in a raster stack.}
 \usage{
 HANTS_pixel(
   y,
@@ -26,11 +26,17 @@ HANTS_pixel(
 
 \item{max_NA_prop}{Numeric (defaults to 0.5). The proportion of NA that is allows in the vector for interpolation.}
 }
+\value{
+Numeric vector. Predicted time series
+}
 \description{
-NOTE:
+NOTE: Requires at least half of vector to have values.
 Literature: Roerink, G. J., Menenti, M., & Verhoef, W. (2000). Reconstructing cloudfree NDVI composites using Fourier analysis of time series. International Journal of Remote Sensing, 21(9), 1911–1917. https://doi.org/10.1080/014311600209814
 }
 \examples{
-#PLACEHOLDER()
-
+t <- 1:12
+y <- 0.5 + 0.25 * sin(2 * pi * (t - 3) / 12)
+y[c(6, 7)] <- NA
+y[8] <- 0.15
+HANTS_pixel(y, freq = 1, max_iter = 3, tolerance = 0.1)
 }

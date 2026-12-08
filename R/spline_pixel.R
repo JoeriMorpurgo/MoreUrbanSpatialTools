@@ -1,4 +1,7 @@
-#' Spline interpolation for a vector. Allows for setting a max gap and NA proportion for the vector. Moreover, there is also a clamp for both minimum and maximum values.
+#' Spline interpolation for a vector. 
+#' 
+#' Allows for setting a max gap and NA proportion for the vector. These can be helpful to not predict time-series values in very data-spare pixels 
+#' Also allows for clamping minimum and maximum values if the user has an idea of what values should be considered the minimum and maximum reasonable value.
 #'
 #' NOTE: 
 #' Literature: 
@@ -8,9 +11,12 @@
 #' @param max_gap numeric (defaults to 5). Length of consecutive NA in the vector before interpolation to return the vector directly.
 #' @param max_NA_prop proportion (defaults to 0.5). Proportion of NA in the vector before interpolation to return vector direclty.
 #' @export
+#' @returns Numeric vector. Predicted time series
 #' @examples
-#' #PLACEHOLDER()
-#' 
+#' t <- 1:12
+#' y <- 0.5 + 0.25 * sin(2 * pi * (t - 3) / 12)
+#' y[c(5, 6)] <- NA
+#' spline_pixel(y, max_gap = 5, max_NA_prop = 0.5, minVal = 0, maxVal = 1)
 
 ############ smooth spline #############
 spline_pixel <- function(y, max_gap = 5, max_NA_prop = 0.5, maxVal = NULL, minVal = NULL){

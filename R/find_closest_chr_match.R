@@ -1,6 +1,6 @@
 #' Find closest character match
 #'
-#' This function is an iterative wrapper around agrep. It matches strings and does so until a best answer is found.
+#' An iterative wrapper around agrep, matching strings to a best fit.
 #' NOTE: 
 #' Literature: 
 #' @param stringX Character value; The character value you are looking for or similar in a list.
@@ -8,9 +8,11 @@
 #' @param max.dist Numeric value; Indicating maximum distance allowed between X and the result. Value must be between 0 - 1.
 #' 0 needs the result to be the same as X. 1 Allows for maximum difference between X and the result.
 #' @export
+#' @returns A character value that best fit stringX from stringY
 #' @examples
-#' #find_closest_chr_match()
-#' 
+#' candidates <- c("Amsterdam", "Rotterdam", "The Hague", "Utrecht")
+#' idx <- find_closest_chr_match(stringX = "the hauge", stringY = candidates)
+#' candidates[idx]
 
 find_closest_chr_match <- function(max.dist = 0.9,
                                    stringX = NULL,

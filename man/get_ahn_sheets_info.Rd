@@ -13,5 +13,10 @@ Returns a sf-object with codes for the AHN tiles and the spatial geometry associ
 Requests the indexing codes of the tiles for the AHN from basisdata.nl/hwh-ahn/AUX/bladwijzer.gpkg.
 }
 \examples{
-#PLACEHOLDER()
+\dontrun{
+library(sf)
+ahn_tiles <- get_ahn_sheets_info()
+print(ahn_tiles)
+plot(sf::st_geometry(ahn_tiles))
+}
 }

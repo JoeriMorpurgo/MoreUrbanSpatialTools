@@ -9,14 +9,19 @@ fill_missing_layers(r, interval = "month")
 \arguments{
 \item{r}{A terra SpatRaster object with time information (\code{terra::time(r)}).}
 
-\item{interval}{Character. Expected interval between layers in a stack. Supports month.}
+\item{interval}{Character. Expected interval between layers in a stack.
+Defaults to month, but supports "auto" for automatic detection via minimal difference between steps}
 }
 \value{
-The stack with NA for missing layers.
+A terra spatRaster stack with empty layers for no data at time points when data is fully masked.
 }
 \description{
 Fills in the temporally missing layers in a raster stack on monthly basis.
 }
 \examples{
-#PLACEHOLDER()
+library(terra)
+r <- terra::rast(nrows = 2, ncols = 2, nlyrs = 2, vals = 1:8)
+terra::time(r) <- as.Date(c("2023-01-01", "2023-03-01"))
+r_filled <- fill_missing_layers(r)
+terra::time(r_filled)
 }

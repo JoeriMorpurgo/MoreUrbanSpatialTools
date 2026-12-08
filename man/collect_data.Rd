@@ -2,7 +2,7 @@
 % Please edit documentation in R/collect_data.R
 \name{collect_data}
 \alias{collect_data}
-\title{Retrieve data objects for a city from 2017 to current.}
+\title{Collect multi-year remote sensing, LULC, and vegetation structure data}
 \usage{
 collect_data(
   city_name,
@@ -16,29 +16,54 @@ collect_data(
 )
 }
 \arguments{
-\item{city_name}{character value. name of a city and country to retrieve data for. Format should be "city, country".}
+\item{city_name}{Character. City and country formatted as "City, Country" (e.g., "The Hague, Netherlands").}
 
-\item{path}{character value. path to where data should be stored.}
+\item{path}{path Character. Directory path used as the working root where MUST_downloaded_data/ is created and populated.}
 
-\item{indicators}{vector with character values. One or multiple of "NDVI", "MSAVI", "EVI", "LST","NDWI". Vegetation indices are NDVI, MSAVI and EVI. LST is a proxy for temperature via Land Surface Temperature. NDWI, Normalized Difference Water Indicator, is a proxy for water stress.}
+\item{indicators}{Character vector. One or more indicators to retrieve:
+"NDVI", "MSAVI", "EVI", "NDWI" (via Sentinel-2), and/or "LST"
+(via Landsat).}
 
-\item{lulc}{logic. True to fetch Ohsome data on Landuse and Landcover.}
+\item{lulc}{Logical. If TRUE, retrieves historical LULC polygons from
+Ohsome for each annual step (default TRUE).}
 
-\item{method}{character value. Either max or median.}
+\item{method}{Character. Temporal aggregation method passed to
+get_data_openeo(), such as "max", "90th", "median",
+"monthly_max", "monthly_90th", "monthly_median", or "none".}
 
-\item{startdate}{charachter. Standard is 2017-01-01, but may be later if wanted.}
+\item{startdate}{Character. Start date in "YYYY-MM-DD" format (default "2017-01-01").}
 
-\item{enddate}{charachter. standard is result of Sys.Date(). This fetches year-month-day of the system and removes 1 year as not all data is available. This means 2026-03-12 would result in a 2025 enddate. Alternatively, a enddate may be entered with the "year-month-day" format.}
+\item{enddate}{Character or Date. End date in "YYYY-MM-DD" format (default Sys.Date()).}
 
-\item{AHN}{logic. Should always be F, unless the analysis is for a city in the Netherlands and AHN data is wanted.}
+\item{AHN}{Logical. If TRUE and city_name matches "Netherland",
+fetches Dutch AHN data via get_data_ahn() instead of deriving structure
+solely from LULC (default FALSE).}
+}
+\value{
+NULL invisibly; writes downloaded and derived datasets into MUST_downloaded_data/<city_name>/ under path.
 }
 \description{
-This function is a wrapper around several functions in the MUST package. The intended use is to simplify the data gathering process.
-The data retrieved are annual max values.
+Annual data retrieval across a specified date range for a city
+by querying OSM municipal boundaries, Copernicus openEO spectral indicators
+(Sentinel-2 and/or Landsat), Ohsome historical LULC data, and derives CUGIC
+vegetation structure (or Dutch AHN elevation/height data when applicable),
+writing outputs under MUST_downloaded_data/<city_name>.
+}
+\details{
 NOTE:
 Literature:
 }
 \examples{
-#PLACEHOLDER()
-
+\dontrun{
+collect_data(
+  city_name = "The Hague, Netherlands",
+  path = tempdir(),
+  indicators = c("NDVI", "LST"),
+  lulc = TRUE,
+  method = "median",
+  startdate = "2022-01-01",
+  enddate = "2023-01-01",
+  AHN = FALSE
+)
+}
 }

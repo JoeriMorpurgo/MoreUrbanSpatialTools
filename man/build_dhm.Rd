@@ -2,7 +2,7 @@
 % Please edit documentation in R/build_dhm.R
 \name{build_dhm}
 \alias{build_dhm}
-\title{Build digital height model}
+\title{Build Digital Height Model from terrain and surface models}
 \usage{
 build_dhm(dtm, dsm)
 }
@@ -11,9 +11,16 @@ build_dhm(dtm, dsm)
 
 \item{dsm}{raster. Digital surface model}
 }
+\value{
+A terra spatRast Digitial Height Model based on the difference between the digital terrain model and the digital surface model. Missing cells are interatively estimated via the focal function from terra.
+}
 \description{
-This function takes raster digital terrain models and digital surface models to calculate the digital height model. This can be understood as the height from the ground to a surface above it. NA values from the digital terrain model will be bilinearly interpolated based on a 3x3 grid. NOTE: this function currently only works with AHN data.
+This function takes raster digital terrain models and digital surface models to calculate the digital height model.
+This reflects the height from the ground to a surface above it. NA values from the digital terrain model will be bilinearly interpolated based on a 3x3 grid.
 }
 \examples{
-#build_dhm()
+library(terra)
+dtm <- terra::rast(nrows = 5, ncols = 5, vals = c(rep(1, 12), NA, rep(1, 12)))
+dsm <- terra::rast(nrows = 5, ncols = 5, vals = 6)
+dhm <- build_dhm(dtm, dsm)
 }

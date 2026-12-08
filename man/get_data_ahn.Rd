@@ -11,12 +11,17 @@ get_data_ahn(date, city_name)
 
 \item{city_name}{Character value; city and country ideally. e.g. "Alkmaar, the Netherlands"}
 }
+\value{
+None. Downloads digital terrain and surface model files to the working directory MUST_downloaded_data/city_name/AHN
+}
 \description{
 This function downloads both DTM and DSM of Actueel Hoogte Bestand Nederland (AHN) version 3-5 to make a digital height model.
-NOTE:
+NOTE: Only applicable in the Netherlands
 Literature:
 }
 \examples{
-#download_ahn_file()
-
+\dontrun{
+dhm <- get_data_ahn(date = "15-06-2022", city_name = "Alkmaar, the Netherlands")
+print(dhm)
+}
 }

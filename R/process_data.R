@@ -1,21 +1,40 @@
-#' Processes data that was retrieved via collect_data()
+#' Process cached remote sensing, boundary, and LULC data
 #'
-#' This function is a wrapper around several functions in the MUST package. 
-#' The intended use is to provide standard the data processing part.
-#' 
+#' Locates cached VI files and municipal/LULC layers under
+#' `./MUST_downloaded_data/<city_name>/`, derives annual urban borders,
+#' estimates Vegetation Index thresholds (`VIt`) via `VItoDensity()`, fills
+#' missing time steps, benchmarks gap-filling methods, and writes base and
+#' RMSE/bias-adjusted scenario rasters to disk.
+#'  
 #' NOTE: 
 #' Literature: 
-#' @param city_name character value. name of a city and country to retrieve data for. Format should be "city, country". 
-#' @param VI Character value(s). Name of the VI(s) to use during processing. Can be one or more of the following c("NDVI","EVI","MSAVI"), defaults to all three.
-#' @param VI_interval Character value. Either c("monthly","aggregated","none") to indicate the temporal aggregation of the VI data. Defaults to finding the most abundant monthly or aggregated files.
-#' @param VI_method Character value. Name of the method used for temporally aggregating. Defaults to most abundant files present. Accepted values are c("max","median","90th","none").
-#' @param VIt_min Character or numeric value. Numeric indicates a constant for the VI in the order of the VI parameter. Alternatively, provide a character value such as "dynamic" for estimation of VIt.
-#' @param VIt_range Numeric vector. Vector numbers relating the growing season which are used to estimate the Vegetation Index Thresholds (VIt). For example c(5,6,7,8,9) or 5:9. Not applicable for annually aggregated data.
+#' @param city_name Character. City and country formatted as `"City, Country"` matching the cache directory under `./MUST_downloaded_data/`.
+#' @param VI Character vector. Vegetation indices to process; one or more of `c("NDVI", "EVI", "MSAVI")` (default `c("NDVI", "EVI", "MSAVI")`).
+#' @param VI_interval Optional character. Temporal interval filter: `"monthly"`,
+#'   `"aggregated"`, or `"none"`. If `NULL`, infers the most common interval
+#'   present in cached files.
+#' @param VI_method Optional character. Temporal aggregation method filter:
+#'   `"max"`, `"median"`, `"90th"`, or `"none"`. If `NULL`, infers the most
+#'   abundant aggregation method present.
+#' @param VIt_min Character or numeric. Threshold estimation mode (default
+#'   `"w_youden"`) or numeric constant(s) used for clamping VI stacks.
+#' @param VIt_range Optional numeric vector of month numbers (e.g., `5:9`)
+#'   defining the growing season for monthly or unaggregated VI series.
 #' @export
-#' @returns placeholder
+#' @returns `NULL` invisibly; writes threshold tables (`data_VIt.csv`),
+#'   `VItoDensity` outputs, approximation benchmark metrics, and base/scenario
+#'   GeoTIFFs under `./MUST_downloaded_data/<city_name>/result/`.
 #' @examples
-#' #PLACEHOLDER()
-#' 
+#' \dontrun{
+#' process_data(
+#'   city_name = "The Hague, Netherlands",
+#'   VI = c("NDVI", "MSAVI"),
+#'   VI_interval = "monthly",
+#'   VI_method = "monthly_median",
+#'   VIt_min = "w_youden",
+#'   VIt_range = 5:9
+#' )
+#' }
 
 process_data <- function(city_name,
                          VI = c("NDVI", "EVI", "MSAVI"),

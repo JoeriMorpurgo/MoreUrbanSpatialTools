@@ -1,4 +1,4 @@
-#' Classifying height and proportionalise to template
+#' Classifying height proportional to a template spatRaster
 #'
 #' This function takes a raster representing height and a template to generate three rasters of proportional grass, shrub and trees.
 #' First, This function classifies height as grass (-0.1,1), shrub (1 - 5) or tree (5 +).
@@ -8,9 +8,12 @@
 #' @param clean_dhm A raster representing a digital height model.
 #' @param template A raster (of coarser resolution) that can be used to calculate proportions per height class.
 #' @export
+#' @returns A terra spatRaster with three layers indicating the proportion of a certain height class (1) 0-1m (grass), 2) 1-5m (shrub), 3) 5+m (wooded)).
 #' @examples
-#' #classify_height()
-#' 
+#' library(terra)
+#' clean_dhm <- terra::rast(nrows = 4, ncols = 4, vals = c(0.2, 2.5, 8.0, -0.5))
+#' template <- terra::rast(nrows = 2, ncols = 2, vals = 1)
+#' prop_layers <- classify_height(clean_dhm, template)
 
 
 classify_height <- function(clean_dhm, template){

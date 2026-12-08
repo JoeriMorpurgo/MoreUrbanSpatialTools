@@ -6,10 +6,14 @@
 \usage{
 get_ohsome_key()
 }
+\value{
+None if API key is set, otherwise returns error message.
+}
 \description{
 Internal helper function to fetch the API key
 }
 \examples{
-#PLACEHOLDER()
-
+\donttest{
+get_ohsome_key()
+}
 }

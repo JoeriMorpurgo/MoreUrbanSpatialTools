@@ -1,15 +1,19 @@
-#' Map the gains and losses over a time series
+#' Map the gains and losses over a time series stack
 #'
-#' This function takes a raster stack, representing a time-series, to calculate the loss and gains per step in the time series.
+#' Takes a raster stack, representing a time-series, to calculate the loss and gains per step in the time series.
 #' It does so by calculating the difference per time step and creates a stack of differences, gains or losses in separate stacks.
-#' The function returns 2 additional rasters which represent the cumulative gains and losses, solely based on the gains and losses stack.
 #' NOTE: 
 #' Literature: 
 #' @param raster_stack A raster stack representing a time series
 #' @export
+#' @returns Returns 6 terra spatRasters which represent annual difference, annual gains, annual losses and cummalative difference, cummalative gains and cummalative losses
 #' @examples
-#' #diff_gain_loss()
-#' 
+#' library(terra)
+#' r <- terra::rast(nrows = 3, ncols = 3, nlyrs = 3,
+#'                  vals = c(rep(0.4, 9), rep(0.6, 9), rep(0.5, 9)))
+#' names(r) <- c("t1", "t2", "t3")
+#' out <- diff_gain_loss(r)
+#' out$total_diff
 
 
 diff_gain_loss <- function(raster_stack){

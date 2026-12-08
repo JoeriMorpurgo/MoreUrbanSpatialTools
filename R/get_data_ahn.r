@@ -1,14 +1,17 @@
 #' Download AHN files
 #'
 #' This function downloads both DTM and DSM of Actueel Hoogte Bestand Nederland (AHN) version 3-5 to make a digital height model.
-#' NOTE: 
+#' NOTE: Only applicable in the Netherlands
 #' Literature: 
 #' @param date Character value; dd-mm-yyyy
 #' @param city_name Character value; city and country ideally. e.g. "Alkmaar, the Netherlands"
 #' @export
+#' @returns None. Downloads digital terrain and surface model files to the working directory MUST_downloaded_data/city_name/AHN
 #' @examples
-#' #download_ahn_file()
-#' 
+#' \dontrun{
+#' dhm <- get_data_ahn(date = "15-06-2022", city_name = "Alkmaar, the Netherlands")
+#' print(dhm)
+#' }
 
 #Function to download
 get_data_ahn <- function(date, city_name) {

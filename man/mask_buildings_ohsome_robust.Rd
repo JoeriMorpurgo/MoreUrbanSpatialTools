@@ -2,7 +2,7 @@
 % Please edit documentation in R/mask_buildings_OSM_robust.R
 \name{mask_buildings_ohsome_robust}
 \alias{mask_buildings_ohsome_robust}
-\title{Retrieves historical building polygons from ohsome to mask}
+\title{Mask historical buildings from spatRaster}
 \usage{
 mask_buildings_ohsome_robust(rast, date = "2017-01-01T00:00:00Z")
 }
@@ -11,13 +11,25 @@ mask_buildings_ohsome_robust(rast, date = "2017-01-01T00:00:00Z")
 
 \item{date}{date/time. For when to retrieve the building data.}
 }
+\value{
+Terra spatRaster
+}
 \description{
-This function takes the extent from a raster and the set time to request building data from ohsome.
+Takes the extent from the input raster and the used-defined date to request historical building data from ohsome.
 After it masks out cells from the raster that overlap with the buildings.
 NOTE:
 Literature:
 }
 \examples{
-#mask_buildings_ohsome_robust()
-
+\dontrun{
+library(terra)
+r <- terra::rast(
+  nrows = 4, ncols = 4,
+  xmin = 4.298, xmax = 4.308,
+  ymin = 52.073, ymax = 52.083,
+  crs = "EPSG:4326",
+  vals = 1:16
+)
+r_masked <- mask_buildings_ohsome_robust(r, date = "2017-01-01T00:00:00Z")
+}
 }

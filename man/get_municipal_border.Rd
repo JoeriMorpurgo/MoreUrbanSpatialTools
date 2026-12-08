@@ -2,7 +2,7 @@
 % Please edit documentation in R/get_municipal_border.R
 \name{get_municipal_border}
 \alias{get_municipal_border}
-\title{Retrieve current or historic municipal border limited to annual temporal resolution}
+\title{Retrieve current or historic municipal border}
 \usage{
 get_municipal_border(city_name, date = NULL)
 }
@@ -11,12 +11,20 @@ get_municipal_border(city_name, date = NULL)
 
 \item{date}{date/time. Which point in time to retrieve data from Ohsome}
 }
+\value{
+A sf vector representing the municipal adminstrative border. A .RDS file is saved in the working directory under MUST_downloaded_data/city_name/municipal_border_year
+}
 \description{
-This function is retrieves the municipal border for either current time (Open Street Maps) or historic (Ohsome). The Ohsome fnction also iteratively check lower administrative levels if no data is found at level 8. This is more robust and will be present in the OSM argument at a later point.
-NOTE:
+Retrieves the municipal border for either current time (Open Street Maps) or historic (Ohsome). Iteratively checks lower administrative levels if no data is found at level 8.
+NOTE: limited to annual temporal resolution
 Literature:
 }
 \examples{
-#PLACEHOLDER()
-
+\dontrun{
+border <- get_municipal_border(
+  city_name = "The Hague, Netherlands",
+  date = "2022-01-01"
+)
+print(border)
+}
 }

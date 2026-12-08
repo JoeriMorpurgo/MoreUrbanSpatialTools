@@ -2,18 +2,33 @@
 % Please edit documentation in R/median_ND_approximation.R
 \name{median_ND_approximation}
 \alias{median_ND_approximation}
-\title{Interpolation based on median normalized difference between two layers.}
+\title{Approximate missing raster layers values via median normalized difference}
 \usage{
 median_ND_approximation(stack)
 }
 \arguments{
-\item{stack}{spat raster stack. Stack of rasters to be interpolated}
+\item{stack}{A \code{SpatRaster} stack of sequential layers to interpolate.}
+}
+\value{
+A \code{SpatRaster} with missing values filled across layers.
 }
 \description{
+Imputes missing cell values across sequential layers of a \code{SpatRaster}
+stack using global median normalized differences and multiplicative scaling
+from preceding layers.
+}
+\details{
 NOTE:
 Literature:
 }
 \examples{
-#PLACEHOLDER()
+library(terra)
 
+r1 <- terra::rast(nrows = 3, ncols = 3, vals = seq(0.2, 0.6, length.out = 9))
+r2 <- terra::rast(nrows = 3, ncols = 3, vals = c(0.30, NA, 0.45, 0.35, NA, 0.55, 0.40, NA, 0.65))
+r3 <- terra::rast(nrows = 3, ncols = 3, vals = seq(0.25, 0.70, length.out = 9))
+s <- c(r1, r2, r3)
+
+out <- median_ND_approximation(s)
+out
 }

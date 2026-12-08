@@ -1,26 +1,51 @@
-#' Temporal remote sensing data often has NA by cloud and other types of masking. 
-#' This function approximates linear, spline, HANTS and median normalized difference to asses performance of these methods.
-#' It returns a small data frame with the performance of approximation with Mean Absolute Error (MAE), Root Mean Square Error (RMSE), Bias and R-squared (R2).
-#' Optionally, users can get a smoothScatter for the fit of the approximated against the real values.
+#' Benchmark gap-filling methods on a time-series `SpatRaster` stack
+#'
+#' Artificially masks a fraction of valid cells across a time-series
+#' `SpatRaster` stack, reconstructs missing values using selected methods
+#' (`"linear"`, `"spline"`, `"HANTS"`, `"ND"`) plus an inverse-error/R2
+#' weighted ensemble, and reports accuracy metrics (MAE, RMSE, Bias, R2, and
+#' error quantiles) alongside interpolated raster stacks.
 #'
 #' NOTE: This function can run into std::bad_alloc errors. Reducing terraOptions(mem_frac) tends to help.
 #' Literature: 
-#' @param stack stack. Stack of rasters that need to be interpolated.
-#' @param methods character vector. Names of the method to approximate NAs.Available are c("linear","spline","HANTS","ND").
-#' @param HANTS_freq Integer. Frequency parameter for HANTS interpolation.  Should be the frequency of phenology.
-#' @param max_gap integer defaults to 4. Number of NA consequetively allowed before returning the original values of the pixel. Applies to HANTS and spline
-#' @param max_NA_prop numeric defaults to 0.5. Proportion of maximimum NAs allowed per pixel for calculcations. Applies to HANTS and spline
-#' @param maxVal numeric. Maximum value allowed by spline interpolation. Values higher will become maxVal.
-#' @param minVal numeric. Minimum value allowed by spline interpolation. Values lower will become minVal.
-#' @param prop_NA numeric (0-1). Defaults to 0.1. Proportion of non-NA cells to artificially mask
-#' @param seed integer. defaults to random, but can be set to be reproducable.
-#' @param ncore integer. Number of cores to be used in calculations
-#' @param verbose logical. True to get extra status updates.
-#' @param figure_path character. defaults to NULL. Set to path to save a smoothScatter figure between approximate values and true values.
+#' @param stack A `SpatRaster` time-series stack to evaluate.
+#' @param methods Character vector of interpolation methods from `c("linear", "spline", "HANTS", "ND")`.
+#' @param HANTS_freq Integer. Integer. Harmonic phenology frequency passed to `HANTS_stack()`. Should be the frequency of phenology.
+#' @param max_gap Integer. Maximum consecutive `NA` steps allowed before returning original pixel values (default `5`).
+#' @param max_NA_prop Numeric. Maximum proportion of `NA` values per pixel allowed for interpolation (default `0.5`). Applies to HANTS and Spline. 
+#' @param maxVal Numeric. Upper bound for spline clamping (default `1`).
+#' @param minVal Optional numeric. Lower bound for spline clamping.
+#' @param prop_NA Numeric in `[0, 1]`. Proportion of valid cells artificially masked per layer (default `0.1`).
+#' @param seed Optional integer random seed for reproducible masking (default `43`).
+#' @param ncore Integer. Number of cores for spline interpolation (default `1`).
+#' @param verbose Logical. Print progress messages (default `FALSE`).
+#' @param figure_path Optional character prefix path to save `smoothScatter` diagnostic PNGs per method.
+#' @returns A named list containing `metrics` (data frame of error statistics and quantiles)
+#'  and the interpolated `SpatRaster` stacks for each selected method plus `stack_pred_ensemble`
 #' @export
 #' @examples
-#' #PLACEHOLDER()
-#' 
+#' \dontrun{
+#' library(terra)
+#'
+#' set.seed(123)
+#' r_list <- lapply(1:12, function(m) {
+#'   terra::rast(
+#'     nrows = 20, ncols = 20, xmin = 0, xmax = 20, ymin = 0, ymax = 20,
+#'     crs = "EPSG:28992",
+#'     vals = pmin(pmax(0.45 + 0.25 * sin(2 * pi * (m - 3) / 12) + rnorm(400, 0, 0.03), 0), 1)
+#'   )
+#' })
+#' ts_stack <- terra::rast(r_list)
+#'
+#' bench <- benchmark_approximation(
+#'   stack = ts_stack,
+#'   methods = c("linear", "spline", "ND"),
+#'   HANTS_freq = 1,
+#'   prop_NA = 0.2,
+#'   seed = 43
+#' )
+#' bench$metrics
+#' }
 
 ############ get_municipal_bbox #############
 benchmark_approximation <- function(stack,

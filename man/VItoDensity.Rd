@@ -2,8 +2,9 @@
 % Please edit documentation in R/VItoDensity.R
 \name{VItoDensity}
 \alias{VItoDensity}
-\title{Transform Vegetation Index (VI) values into Fractional vegetation coverage and optionally into absolute coverage into m2.
-This function provides two options to rescale VI into Fractional vegetation coverage.
+\title{Transform Vegetation Index (VI) values into coverage
+
+Two options to rescale VI into Fractional vegetation coverage or coverage by m2.
 Either provide a threshold for the VI_min argument or the character value "dynamic"" to use green and grey from LULC maps to determine a threshold via a classification problem.
 Threshold by dynamic classification is calculated using a Weighted Youden threshold with sensitivity-weight 0.75 and specificity-weight of 0.25
 The dynamic threshold argument also clamps all values below 0, to make the thresholding more reliable in case of odd patterns or data.
@@ -31,7 +32,14 @@ VItoDensity(
 
 \item{VI}{character or terra rast. Character needs to be one of the follow: c("NDVI", "EVI", "MSAVI") and will retrieve this file. If a rast is provided this will be used as VI input.}
 
-\item{lulc}{spatVect from Terra. A spat vector that contains lulc classes that are present in lulcInfo from the MUST package.}
+\item{lulc}{SpatVector from \code{terra}. Optional land-use/land-cover vector used
+when \code{VI_min = "dynamic"}. It must contain a \code{lulc} attribute column
+(\code{lulc$lulc}) whose values align with \code{lulc_info$Value} (for example,
+\code{"farmland"}, \code{"forest"}, \code{"grass"}, or \code{"golf_course"} for \code{"green"},
+and \code{"basin"} or water/blue values for \code{"blue"}), alongside grey-class
+labels such as \code{"commercial"}, \code{"industrial"}, or \code{"construction"}. If
+\code{NULL}, the function attempts to load
+\verb{MUST_downloaded_data/<city_name>/lulc<year>.gpkg}.}
 
 \item{VI_min}{Numeric OR "Dynamic". Numeric (default = 0.25) sets the minimal threshold value of a VI to be considered 0\% vegetation coverage. The dynamic option requires LULC to be downloaded and draws random point in LULC that is and isn't green LULC to determine a threshold. This also produces a plot and some extra information. NOTE: The dynamic approach only takes 1 raster layer. Providing a numeric value allows for the processing of a full Stack.}
 
@@ -45,15 +53,46 @@ VItoDensity(
 
 \item{figure}{logical or path. Defaults to FALSE to not save a figure. TRUE save figure in the results folder where it shows A) distributions of values for green, grey and blue classes and the calculated threshold and B) Optimization curves with specificity, sensitivity and curves for (weighted) Youden Index. Alternatively, a path can be given to store the figure there.}
 
-\item{save_fcv}{character vector. default is NULL. Provide one or more of the following to scale the VI to that threshold c("95_sens","w_youden","youden"). Raster, or stack, is saved to results folder.}
+\item{save_fcv}{character vector. Default is NULL. Provide one or more of the following to scale the VI to that threshold c("95_sens","w_youden","youden"). Raster, or stack, is saved to results folder.}
 
 \item{save_path}{character vector. Defaults to the results folder. Users may specify path to store the fcv raster or stack in a different location or way.}
+}
+\value{
+A spatRaster with values either indicating proportional density or m2 coverage of vegetation. Additionally, the metags(spatRaster) has a maximum 6 different attributes assigned, which will be the median values for the distribution of VI values for green, blue or grey land-se/land-covers. The remaining attributes relate to the estimated VI thresholds. These may either be threshold_95, youden_threshold and w_youden_threshold. Optionally, the spatRaster and figure for estimating the VI threshold are saved.
 }
 \description{
 NOTE:
 Literature: Carlson, T. N., & Ripley, D. A. (1997). On the relation between NDVI, fractional vegetation cover, and leaf area index. Remote Sensing of Environment, 62(3), 241–252. https://doi.org/10.1016/S0034-4257(97)00104-1; Li, D., Shen, F., Yin, Y., Peng, J., & Chen, P. (2013). Weighted Youden index and its two-independent-sample comparison based on weighted sensitivity and specificity. Chinese Medical Journal, 126(6), 1150–1154. https://doi.org/10.3760/cma.j.issn.0366-6999.20123102
 }
 \examples{
-#PLACEHOLDER
+\dontrun{
+library(terra)
 
+set.seed(42)
+vi_rast <- terra::rast(
+  nrows = 6, ncols = 6,
+  xmin = 155000, xmax = 155060,
+  ymin = 463000, ymax = 463060,
+  crs = "EPSG:28992",
+  vals = c(runif(18, 0.55, 0.85), runif(18, 0.05, 0.22))
+)
+names(vi_rast) <- "NDVI_06"
+terra::time(vi_rast) <- as.Date("2023-06-15")
+
+# User-defined LULC SpatVector with a `lulc` attribute aligned to lulc_info$Value
+p_green <- terra::as.polygons(terra::ext(155000, 155060, 463030, 463060), crs = "EPSG:28992")
+p_grey  <- terra::as.polygons(terra::ext(155000, 155060, 463000, 463030), crs = "EPSG:28992")
+user_lulc <- rbind(p_green, p_grey)
+user_lulc$lulc <- c("grass", "industrial")
+
+VItoDensity(
+  city_name = "TheHague",
+  date = "2023-06-15",
+  VI = vi_rast,
+  lulc = user_lulc,
+  VI_min = "dynamic",
+  VI_max = 0.85,
+  figure = FALSE
+)
+}
 }

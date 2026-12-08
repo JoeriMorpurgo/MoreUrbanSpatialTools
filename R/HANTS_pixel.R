@@ -1,6 +1,6 @@
-#' HANTS curve for a vector or 1 pixel in a raster stack. Requires at least half of pixels to have values.
-#'
-#' NOTE: 
+#' HANTS curve for a vector or 1 pixel in a raster stack. 
+#' 
+#' NOTE: Requires at least half of vector to have values.
 #' Literature: Roerink, G. J., Menenti, M., & Verhoef, W. (2000). Reconstructing cloudfree NDVI composites using Fourier analysis of time series. International Journal of Remote Sensing, 21(9), 1911–1917. https://doi.org/10.1080/014311600209814
 #' @param y numeric vector. Time series for harmonic interpolation following HANTS algoritm.
 #' @param freq integer. Number of harmonic frequencies to fit
@@ -9,9 +9,13 @@
 #' @param max_gap Numeric (defaults to 5). The number of maximum NA gap allowed before the values are directly returned
 #' @param max_NA_prop Numeric (defaults to 0.5). The proportion of NA that is allows in the vector for interpolation.
 #' @export
+#' @returns Numeric vector. Predicted time series
 #' @examples
-#' #PLACEHOLDER()
-#' 
+#' t <- 1:12
+#' y <- 0.5 + 0.25 * sin(2 * pi * (t - 3) / 12)
+#' y[c(6, 7)] <- NA
+#' y[8] <- 0.15
+#' HANTS_pixel(y, freq = 1, max_iter = 3, tolerance = 0.1)
 
 ############ HANTS_curve #############
 HANTS_pixel <- function(y, freq = 1, max_iter =3, tolerance = 0.1, max_gap = 5, max_NA_prop = 0.5){

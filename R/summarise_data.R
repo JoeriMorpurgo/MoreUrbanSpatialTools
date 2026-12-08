@@ -1,24 +1,54 @@
-#' Summarise data that was processed via process_data()
+#' Summarise processed data to vegetation coverage, connectivity, and change statistics
 #'
-#' This function is a wrapper around several functions in the MUST package. 
-#' The intended use is to provide standard the data processing part.
-#' 
+#' Converts processed vegetation index scenario stacks into fractional cover
+#' (`FcV`) using `VItoDensity()`, masks by urban/municipal borders (and an
+#' optional custom mask), and computes total vegetation coverage, landscape
+#' connectivity metrics (`lsm_c_lpi` and `lsm_c_ai`), and annual change/Moran's I
+#' summaries under `./MUST_downloaded_data/<city_name>/result/`.
+#'  
 #' NOTE: 
 #' Literature: 
-#' @param VIstack OPTIONAL spatRaster stack. Stack that is to be used for the calculations
-#' @param city_name character value. Name of a city and country to retrieve data for. Format should be "city, country". 
-#' @param VI Character value(s). Name of the VI(s) to use during processing. Can be one or more of the following c("NDVI","EVI","MSAVI"), defaults to all three.
-#' @param scenarios Integer(s). Available options range from -2 - 2. Defaults to 0, reflecting base approximations for NA values.
-#' @param VIt_min Numeric or character value. Providing a numeric value sets the minimum threshold value for estimating vegetation coverage. For character, the following are possible c("w_youden","youden","95sens"), per which calculates and uses the median value across the VIt estimated for the city, vegetation indicator and border used in the VIt estimation in the process_data() function
-#' @param processBorder Either or both c("u","m"). Relate to the border used for analysis in process_data and the used VIt_min.
-#' @param mask spatVector. Masks the data by the provided spatVector to further restrict the analysis.
-#' @param TotalVegetationCoverage logical. TRUE (default) to estimate Total vegetation coverage for the stack.
-#' @param connectivityAnalysis logical. TRUE (default) to assess connectivity of Largest Patch Index and Aggregation Index across the borders at >30%, 50% and 70% of vegetation coverage.
-#' @param deltaStatistics logical. TRUE (default) to assess the magnitude changes of VI in relationship to the urban border. Creates Moran's I table and pixel counts of delta per magnitude bin (per 0.1) per distance bin (per 0.1; where 0 is urban border and 1 is urban core) 
+#' @param VIstack Optional `SpatRaster` stack. If supplied, used directly for
+#'   `VItoDensity()` conversion instead of loading scenario stacks from disk.
+#'   Defaults to `NULL`
+#' @param city_name Character. City and country formatted as `"City, Country"`
+#'   matching the cache and output directory under `./MUST_downloaded_data/`.
+#' @param VI Character vector. Vegetation index names to process; one or more of
+#'   `c("NDVI", "EVI", "MSAVI")` (default `c("NDVI", "EVI", "MSAVI")`).
+#' @param scenarios Integer vector. Scenario indices in `-2:2` (default `0`,
+#'   mapped to `"base"`).
+#' @param VIt_min Numeric or character. Minimum vegetation index threshold or
+#'   threshold selection rule (`"w_youden"`, `"youden"`, or `"95sens"`) used to
+#'   query median thresholds from `data_VIt.csv` (default `"w_youden"`).
+#' @param processBorder Character vector. Border type(s) to evaluate: `"u"`
+#'   (urban border), `"m"` (municipal border), or both (default `c("u", "m")`).
+#' @param mask Optional `SpatVector`. Additional boundary used to mask
+#'   vegetation stacks prior to summary calculations. Defaults to `NULL`.
+#' @param TotalVegetationCoverage Logical. If `TRUE`, computes mean vegetation
+#'   coverage time series and writes CSV output to `result/tvc/` (default `TRUE`).
+#' @param connectivityAnalysis Logical. If `TRUE`, calculates class-level LPI
+#'   and AI metrics across `0.3`, `0.5`, and `0.7` coverage thresholds in
+#'   parallel and writes CSV output to `result/connectivity/` (default `TRUE`).
+#' @param deltaStatistics Logical. If `TRUE`, computes annual change rasters,
+#'   magnitude-by-distance cross-tabulations, and Moran's I spatial
+#'   autocorrelation under `result/global_stats/` and `result/deltaStats/`
+#'   (default `TRUE`).
 #' @export
-#' @returns placeholder
+#' @returns Status message printed via `message()` after writing the requested summary CSV
+#'   tables under `./MUST_downloaded_data/<city_name>/result/`.
 #' @examples
-#' #PLACEHOLDER()
+#' \dontrun{
+#' summarise_data(
+#'   city_name = "The Hague, Netherlands",
+#'   VI = "NDVI",
+#'   scenarios = 0,
+#'   VIt_min = "w_youden",
+#'   processBorder = "u",
+#'   TotalVegetationCoverage = TRUE,
+#'   connectivityAnalysis = FALSE,
+#'   deltaStatistics = FALSE
+#' )
+#' }
 
 
 summarise_data <- function(VIstack = NULL,
@@ -162,6 +192,7 @@ if(connectivityAnalysis){
   # Guaranteed cleanup of cluster and temporary disk files upon completion or exit
   on.exit({
     try(parallel::stopCluster(cl), silent = TRUE)
+    unlink(temp_dir, recursive = T)
     gc()
   }, add = TRUE)
   
@@ -213,12 +244,11 @@ if(connectivityAnalysis){
             
             if (is.null(res) || nrow(res) == 0) return(NULL)
             
-            res_class1 <- res |> dplyr::filter(class == 1)
+            res_class1 <- res[res$class == 1, c("metric", "value"), drop = FALSE]
             if (nrow(res_class1) == 0) return(NULL)
             
             res_class1 |>
-              dplyr::select(metric, value) |>
-              tidyr::pivot_wider(names_from = metric, values_from = value) |>
+              tidyr::pivot_wider(res_class1, names_from = "metric", values_from = "value") |>
               dplyr::mutate(
                 layer = i,
                 month = time_vec[i],

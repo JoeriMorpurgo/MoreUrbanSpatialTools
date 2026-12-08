@@ -1,13 +1,31 @@
-#' This function is made to check where the geospatial data is located on the globe and projects the local UTM to have a good approximation of meters for downstream analysis.
+#' Converts CRS to local UTM
+#' 
+#' Checks geospatial location and reprojects the local UTM. This may be desirable to approximate distance by meters for downstream analysis.
 #'
-
 #' NOTE: 
 #' Literature: 
 #' @param object Geospatial object. This can be sf, raster or terra object.
 #' @export
 #' @examples
-#' #PLACEHOLDER()
-#' 
+#' library(sf)
+#' library(terra)
+#'
+#' # sf point example (The Hague -> UTM Zone 31N, EPSG:32631)
+#' pt_sf <- sf::st_sf(
+#'   name = "The Hague",
+#'   geometry = sf::st_sfc(sf::st_point(c(4.3007, 52.0705)), crs = "EPSG:4326")
+#' )
+#' pt_utm <- project_to_local_utm(pt_sf)
+#' sf::st_crs(pt_utm)$epsg
+#'
+#' # SpatRaster example
+#' r <- terra::rast(
+#'   nrows = 2, ncols = 2,
+#'   xmin = 4.30, xmax = 4.32, ymin = 52.07, ymax = 52.09,
+#'   crs = "EPSG:4326", vals = 1:4
+#' )
+#' r_utm <- project_to_local_utm(r)
+#' terra::crs(r_utm, describe = TRUE)$code
 
 
 project_to_local_utm <- function(object) {

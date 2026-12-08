@@ -1,15 +1,25 @@
-#' Retrieves historical building polygons from ohsome to mask
+#' Mask historical buildings from spatRaster
 #'
-#' This function takes the extent from a raster and the set time to request building data from ohsome. 
+#' Takes the extent from the input raster and the used-defined date to request historical building data from ohsome. 
 #' After it masks out cells from the raster that overlap with the buildings.
 #' NOTE: 
 #' Literature: 
 #' @param rast raster object. Raster that you'd like to mask out if they verlap with buildings at some point in time
 #' @param date date/time. For when to retrieve the building data.
 #' @export
+#' @returns Terra spatRaster
 #' @examples
-#' #mask_buildings_ohsome_robust()
-#' 
+#' \dontrun{
+#' library(terra)
+#' r <- terra::rast(
+#'   nrows = 4, ncols = 4,
+#'   xmin = 4.298, xmax = 4.308,
+#'   ymin = 52.073, ymax = 52.083,
+#'   crs = "EPSG:4326",
+#'   vals = 1:16
+#' )
+#' r_masked <- mask_buildings_ohsome_robust(r, date = "2017-01-01T00:00:00Z")
+#' }
 
 
 mask_buildings_ohsome_robust <- function(rast, date = "2017-01-01T00:00:00Z") { 

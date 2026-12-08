@@ -1,21 +1,48 @@
-#' API request for GEE data
+#' Query and download satellite spectral indicators from Copernicus openEO
 #'
-#' This function works with openeo to request data via API requests to R. 
+#' Connects to the Copernicus Data Space Ecosystem (`openeo`) back-end, loads
+#' Sentinel-2 L2A or Landsat collections over a spatial and temporal extent,
+#' masks clouds/invalid pixels, computes spectral indices (`NDVI`, `EVI`,
+#' `MSAVI`, `LST`, `NDWI`), aggregates temporally, writes GeoTIFF or NetCDF
+#' outputs to `MUST_downloaded_data/<city_name>/<indicator>/`, and returns a
+#' `SpatRaster`.
 #' 
-#' NOTE: https://openeo.dataspace.copernicus.eu/ For Sentinel2 data is harmonizes the values before and after baseline shift occuring in 2025. 
+#' NOTE: https://openeo.dataspace.copernicus.eu/  
 #' Literature: 
-#' @param aoi an object with an extent
-#' @param city_name character. Name of the city for the data retrieval
-#' @param startdate date. Start of the requesting images
-#' @param enddate date. End of the requesting images
-#' @param satellite character value. Sentinel or (future; Landsat)
-#' @param indicator Character value; NDVI (future; EVI or LST)
-#' @param method Character value. max, 90th, median, monthly_max, monthly_90th, monthly_median or none (for all images). 90th indicates the 90th percentile of a pixel value over the time period. Note: none will retrieve massive amounts of images.
-#' @param cloud_threshold numeric. Standard at 50. 
+#' @param aoi Spatial object (`sf`, `SpatRaster`, `SpatVector`) or numeric bounding box specifying the geographic region.
+#' @param city_name Character. Target city name used for caching and directory organization under `MUST_downloaded_data/<city_name>/<indicator>/`.
+#' @param startdate Character or `Date`. Start date of the query in `"YYYY-MM-DD"` format.
+#' @param enddate Character or `Date`. End date of the query  in `"YYYY-MM-DD"` format.
+#' @param satellite Character. Satellite sensor collection to query; currently `"sentinel2"` or `"landsat"`.
+#' @param indicator Character. Target index/indicator to calculate; choices are `"NDVI"`, `"EVI"`, `"MSAVI"`, `"LST"`, or `"NDWI"`.
+#' @param method Character. 
+#' Temporal reduction strategy: `"max"`, `"90th"`, `"median"`, `"monthly_max"`, `"monthly_90th"`, `"monthly_median"`, or `"none"` (returns full time series).
+#' @param cloud_threshold Numeric in `[0, 100]`. Maximum allowable scene/pixel cloud cover percentage for Sentinel-2 filtering. Defaults to `80`.
 #' @export
+#' @returns A `SpatRaster` (single layer for temporal summaries, multi-layer stack or NetCDF structure for time series).
 #' @examples
-#' #get_openeo_data()
-#' 
+#' \dontrun{
+#' library(sf)
+#'
+#' aoi_poly <- sf::st_sf(
+#'   geometry = sf::st_sfc(sf::st_polygon(list(matrix(
+#'     c(4.28, 52.06, 4.33, 52.06, 4.33, 52.10, 4.28, 52.10, 4.28, 52.06),
+#'     ncol = 2, byrow = TRUE
+#'   ))), crs = "EPSG:4326")
+#' )
+#'
+#' ndvi_med <- get_data_openeo(
+#'   aoi = aoi_poly,
+#'   city_name = "TheHague",
+#'   startdate = "2023-06-01",
+#'   enddate = "2023-08-31",
+#'   satellite = "sentinel2",
+#'   indicator = "NDVI",
+#'   method = "median",
+#'   cloud_threshold = 50
+#' )
+#' ndvi_med
+#' }
 
 get_data_openeo <- function(aoi, #some aoi object/border
                             city_name, #to check if we have data already or save name with

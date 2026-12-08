@@ -1,14 +1,20 @@
 #' Retrieve municipal bbox as sf
 #'
-#' This function is a wrapper around getbb and returns an sf object saved as an .rds on drive.
+#' A wrapper around getbb and returns an sf object saved as an .rds on drive.
 #' NOTE: 
 #' Literature: 
 #' @param city_name character value. name of a city to retrieve the bbox for.
 #' @param OSM_check logical. Standard is FALSE. When true it also retrieves the bbox from OSM and merges the two bboxes. This can be helpful when the lat/long are flipped. However, the OSM API tends to be more picky in rejecting requests and is therefor this argument defaults to F.
 #' @export
+#' @returns A sf vector bounding box. Also saves a .rds copy to the working directory under MUST_downloaded_data/city_name/municipal_bbox.rds
 #' @examples
-#' #PLACEHOLDER()
-#' 
+#' \dontrun{
+#' bbox <- get_municipal_bbox("The Hague, Netherlands")
+#' print(bbox)
+#'
+#' # With additional OSM relation bbox check
+#' bbox_osm <- get_municipal_bbox("The Hague, Netherlands", OSM_check = TRUE)
+#' }
 
 ############ get_municipal_bbox #############
 get_municipal_bbox <- function(city_name, OSM_check = F){ 

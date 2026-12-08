@@ -2,23 +2,50 @@
 % Please edit documentation in R/mosaic_and_mask.R
 \name{mosaic_and_mask}
 \alias{mosaic_and_mask}
-\title{Crops list of rasters to AOI}
+\title{Mosaic and mask overlapping GeoTIFFs to an AOI}
 \usage{
 mosaic_and_mask(raster_dir, aoi_file, out_file = "mosaic_masked.tif")
 }
 \arguments{
-\item{raster_dir}{path to folder with raster files}
+\item{raster_dir}{Character. Path to directory containing \code{.tif} files.}
 
-\item{aoi_file}{path to file that canbe loaded by vect() from Terra.}
+\item{aoi_file}{Character. Path to a vector file readable by \code{\link[terra:vect]{terra::vect()}}.}
 
-\item{out_file}{Optional. Path to place where to put the output.}
+\item{out_file}{Character. Output path for the mosaicked and masked GeoTIFF
+(default \code{"mosaic_masked.tif"}).}
+}
+\value{
+A \code{SpatRaster} mosaicked and masked to the AOI.
 }
 \description{
-This function takes a list of rasters and check if the extent overlaps the AOI. If it does it mosaics them together and the crops them.
-NOTE:
+Checks \code{.tif} files in a directory for overlap with an area of interest
+(AOI), crops and masks overlapping rasters, mosaics them into a single
+\code{SpatRaster}, and writes the result to disk.
+#' NOTE:
 Literature:
 }
 \examples{
-#mosaic_and_mask()
+library(terra)
 
+ras_dir <- tempfile("rasters_")
+dir.create(ras_dir)
+
+r1 <- terra::rast(
+  nrows = 4, ncols = 4, xmin = 0, xmax = 4, ymin = 0, ymax = 4,
+  crs = "EPSG:28992", vals = 1:16
+)
+r2 <- terra::rast(
+  nrows = 4, ncols = 4, xmin = 4, xmax = 8, ymin = 0, ymax = 4,
+  crs = "EPSG:28992", vals = 17:32
+)
+terra::writeRaster(r1, file.path(ras_dir, "r1.tif"), overwrite = TRUE)
+terra::writeRaster(r2, file.path(ras_dir, "r2.tif"), overwrite = TRUE)
+
+aoi <- terra::as.polygons(terra::ext(2, 6, 1, 3), crs = "EPSG:28992")
+aoi_path <- tempfile(fileext = ".gpkg")
+terra::writeVector(aoi, aoi_path, overwrite = TRUE)
+
+out_path <- tempfile(fileext = ".tif")
+res <- mosaic_and_mask(ras_dir, aoi_path, out_file = out_path)
+res
 }

@@ -1,12 +1,24 @@
-#' Interpolation based on median normalized difference between two layers. 
+#' Approximate missing raster layers values via median normalized difference
+#'
+#' Imputes missing cell values across sequential layers of a `SpatRaster`
+#' stack using global median normalized differences and multiplicative scaling
+#' from preceding layers.
 #'
 #' NOTE: 
 #' Literature: 
-#' @param stack spat raster stack. Stack of rasters to be interpolated
+#' @param stack A `SpatRaster` stack of sequential layers to interpolate.
 #' @export
+#' @returns A `SpatRaster` with missing values filled across layers.
 #' @examples
-#' #PLACEHOLDER()
-#' 
+#' library(terra)
+#'
+#' r1 <- terra::rast(nrows = 3, ncols = 3, vals = seq(0.2, 0.6, length.out = 9))
+#' r2 <- terra::rast(nrows = 3, ncols = 3, vals = c(0.30, NA, 0.45, 0.35, NA, 0.55, 0.40, NA, 0.65))
+#' r3 <- terra::rast(nrows = 3, ncols = 3, vals = seq(0.25, 0.70, length.out = 9))
+#' s <- c(r1, r2, r3)
+#'
+#' out <- median_ND_approximation(s)
+#' out
 
 ############ temporal interpolation by spatial patterns #############
 median_ND_approximation <- function(stack){

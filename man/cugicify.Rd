@@ -22,9 +22,12 @@ cugicify(
 
 \item{veg_structure}{spatialObject. Indicating vegetation height. Either raster with numeric values OR vector with values ("grass","shrub","wooded").}
 
-\item{lulc}{vector. Contains LULC that relates to the lulc_info data table associated with the package}
+\item{lulc}{SpatVector. Works best with LULC derived via the get_lulc_ohsome() function. SpatVector should contain LULC values in a \code{lulc} attribute column that relates to \code{lulc_info$Value} (e.g., \code{"farmland"}, \code{"forest"}, \code{"grass"}, \code{"industrial"}).}
 
-\item{alternative_lookup}{dataframe. A dataframe that functions as a lookup table. first column should be the classes or values from your input lulc map, second column should be the new values assigned. Second column can be identical to first column if user wishes not to change this. However, downstream function may not work if the CUGIC LULC classes are not used.}
+\item{alternative_lookup}{data.frame. Optional lookup table overriding \code{lulc_info}. Its first column is matched against \code{lulc$lulc} (input values) and its second column supplies the mapped values assigned to \code{CUGIC_classes}. If omitted, \code{lulc_info$Value} is mapped to \code{lulc_info$CUGIC.classes}.}
+}
+\value{
+A terra spatRaster with numbers relating to the CUGIC classification. The first number relates to the vegetation density 1 = <10\%, 2 = >10\% & <50\%, 3 = >50\% & < 70\%, 4 = >70\% and the second number relates to the height of the vegetation with minimum 10\% density. 0 = No height classified, 1 = grass, 2 = shrub, 3 = wooded, 4 = grass & shrub, 5 = grass & wooded, 6 = shrub & wooded, 7 = grass & shrub & wooded. For example, 42 = >70\% shrubland.
 }
 \description{
 This function take in a ndvi map and classified height maps and combines to map the CUGIC.
@@ -32,6 +35,35 @@ NOTE:
 Literature: CUGIC: The Consolidated Urban Green Infrastructure Classification for assessing ecosystem services and biodiversity. https://doi.org/10.1016/j.landurbplan.2023.104726
 }
 \examples{
-#make_cugic()
+\dontrun{
+library(terra)
 
+# Example 1: Default mapping using lulc_info$Value -> lulc_info$CUGIC.classes
+veg_cov <- terra::rast(
+  nrows = 4, ncols = 4, xmin = 0, xmax = 4, ymin = 0, ymax = 4,
+  crs = "EPSG:28992", vals = runif(16)
+)
+veg_hgt <- terra::rast(
+  nrows = 4, ncols = 4, xmin = 0, xmax = 4, ymin = 0, ymax = 4,
+  crs = "EPSG:28992", vals = c(0.4, 2.5, 8.0, 0.2)
+)
+lulc_v <- terra::as.polygons(terra::ext(0, 4, 0, 4), crs = "EPSG:28992")
+lulc_v$lulc <- "farmland"
+cugicify("TheHague", "2023-06-15", veg_cov, veg_hgt, lulc_v)
+
+# Example 2: Custom alternative_lookup (e.g., mapping lulc_info$Value to CUGIC_number)
+lulc_v$lulc <- c("forest", "industrial")
+alt_lookup <- data.frame(
+  Value = lulc_info$Value,
+  CUGIC_number = lulc_info$CUGIC_number
+)
+cugicify(
+  city_name = "TheHague",
+  date = "2023-06-15",
+  veg_coverage = veg_cov,
+  veg_structure = veg_hgt,
+  lulc = lulc_v,
+  alternative_lookup = alt_lookup
+)
+}
 }
