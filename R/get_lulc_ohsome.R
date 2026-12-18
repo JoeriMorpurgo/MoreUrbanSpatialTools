@@ -101,7 +101,7 @@ if(is.null(pre_download_check_result)){ #No LULC object found
                   clip   = FALSE)
   tmp_parquet <- tempfile(fileext = ".parquet")
   
-  cat("Sending LULC query to Ohsome v2...\n")
+  message("Sending LULC query to Ohsome v2...\n")
   resp <- httr2::request("https://api.heigit.org/ohsome-api/v2/extraction/features.parquet") |>
     httr2::req_headers(
       "Authorization" = get_ohsome_key(), 
@@ -117,7 +117,7 @@ if(is.null(pre_download_check_result)){ #No LULC object found
   lulc_sf$geom <- NULL
   lulc_sf <- sf::st_as_sf(lulc_sf)
   
-  cat("Received Ohsome data")
+  message("Received Ohsome data")
   
   #Fix the geometries
   lulc_sf <- sf::st_make_valid(lulc_sf) #first fix
@@ -127,23 +127,25 @@ if(is.null(pre_download_check_result)){ #No LULC object found
   
   
   #mask the retrieved LULC to the AOI
-  cat("masking ohsome lulc to border")
+  message("Masking ohsome LULC to border")
+  #unlisting key & value from tags column
+  lulc_sf_poly$tags <- lapply(as.vector(lulc_sf_poly$tags, mode = "list"), as.data.frame)
+  message("Unnesting tags")
+  lulc_sf_poly <- tidyr::unnest(lulc_sf_poly, cols = "tags")
+  message("Masking by intersection")
   lulc_sf_masked <- sf::st_intersection(lulc_sf_poly, aoi)
   
-  #omitting columns that are "extra"
-  subsetNames <- base::unique(lulc_info[[1]])[base::unique(lulc_info[[1]]) %in% colnames(lulc_sf_masked)]
-  lulc_sf_masked <- lulc_sf_masked[subsetNames] #reduce to what has been requested in the start
+  
+  
+  #omitting rows that are "extra" data tags
+  lulc_sf_masked <- lulc_sf_masked[lulc_sf_masked$key %in% unique(lulc_info[[1]]),] #omit non-matching keys
+  lulc_sf_masked <- lulc_sf_masked[lulc_sf_masked$value %in% unique(lulc_info[[2]]),] #omit non-matching values
   lulc_vect_masked <- terra::vect(lulc_sf_masked) #to use writeVector, which seems much quicker than st_write?
   #OKay about 100x faster atleast.
   
-  #coalesce LULC
-  lulc_vect_masked$lulc <- dplyr::coalesce(lulc_vect_masked$landuse,
-                                           lulc_vect_masked$leisure,
-                                           lulc_vect_masked$natural,
-                                           lulc_vect_masked$water,
-                                           lulc_vect_masked$amenity)
-  #remove double columns
-  lulc_vect_masked <- lulc_vect_masked["lulc"]
+  #re-assign LULC to not break downstream code
+  lulc_vect_masked$lulc <- lulc_vect_masked$value
+
   
   terra::writeVector(lulc_vect_masked, 
                      if(is.null(filepath)){file = paste0("./MUST_downloaded_data/",city_name,"/lulc",year,".gpkg")}else{

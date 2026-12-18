@@ -53,6 +53,8 @@ pre_download_check <- function(city_name,
   ##Check if the object/file is already present. This means we can skip API req.
   objectPath <- list.files(target_dir, pattern = object, full.names = T)
   
+  #Omitting raw data if present
+  objectPath <- objectPath[!grepl("raw", objectPath)]
   
   ##If the object is not found
   if(length(objectPath) == 0){

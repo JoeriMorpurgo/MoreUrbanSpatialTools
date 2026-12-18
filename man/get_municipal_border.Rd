@@ -9,7 +9,7 @@ get_municipal_border(city_name, date = NULL)
 \arguments{
 \item{city_name}{character value. name of a city to retrieve the bbox for.}
 
-\item{date}{date/time. Which point in time to retrieve data from Ohsome}
+\item{date}{Numeric year. Which year to retrieve data from Ohsome. Retrieves data for the 1st of January.}
 }
 \value{
 A sf vector representing the municipal adminstrative border. A .RDS file is saved in the working directory under MUST_downloaded_data/city_name/municipal_border_year

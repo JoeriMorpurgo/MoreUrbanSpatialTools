@@ -2,9 +2,21 @@ Package: MUST
 Title: More Urban Spatial Tools
 Version: 0.3.0
 Authors@R: 
-    c(person("Joeri", "Morpurgo", role = c("aut", "cre", "cph"),
-                     email = "j.morpurgo@cml.leidenuniv.nl",
-                     comment = c(ORCID = "0000-0001-7286-1991")))
+    c(person("Joeri", "Morpurgo",
+        role = c("aut", "cre", "cph"),
+        email = "j.morpurgo@cml.leidenuniv.nl",
+        comment = c(ORCID = "0000-0001-7286-1991")),
+      person("Paulo", "van Breugel",
+        role = "aut",
+        email = "paulo@ecodiv.earth",
+        comment = c(ORCID = "0000-0001-9579-0831")),
+      person("Roy", "Remme",
+        role = "aut",
+        email = "r.p.remme@cml.leidenuniv.nl",
+        comment = c(ORCID = "0000-0002-0799-2319")),
+      person("Margje","Voeten",
+        role = "fnd",
+        comment = c(ORCID = "0009-0003-2627-6582")))
 Description: For spatio-temporal urban environmental analysis, More Urban Spatial Tools (MUST) simplifies routine GIS steps by collecting, processing and analyzing data. It combines remote sensing satellite data from OpenEo and land-use land-cover (LULC) data from Ohsome (historical repository of Open Street Maps (OSM)). Functions cover retrieving municipal borders, estimating urban borders, retrieving LULC data, retrieving remote sensing indicators (Normalized Difference Vegetation Index, Enhanced Vegetation Index, Modified Soil Adjusted Vegetation Index, Normalized Difference Moisture Index, Land Surface Temperature), estimating vegetation index thresholds, estimating vegetation coverages and calculating several urban ecologically relevant spatio-temporal landscape-level metrics. 
 Maintainer: Joeri Morpurgo <j.morpurgo@cml.leidenuniv.nl>
 License: GPL (>= 3)
@@ -38,6 +50,7 @@ Imports:
 Suggests: 
     knitr,
     mapview,
+    ncdf4,
     rmarkdown
 Config/roxygen2/version: 8.1.1
 VignetteBuilder: knitr

@@ -4,10 +4,12 @@
 \alias{project_to_local_utm}
 \title{Converts CRS to local UTM}
 \usage{
-project_to_local_utm(object)
+project_to_local_utm(object, verbose = F)
 }
 \arguments{
 \item{object}{Geospatial object. This can be sf, raster or terra object.}
+
+\item{verbose}{Logical. True for report on reprojection of the CRS.}
 }
 \description{
 Checks geospatial location and reprojects the local UTM. This may be desirable to approximate distance by meters for downstream analysis.

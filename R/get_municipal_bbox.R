@@ -1,10 +1,11 @@
-#' Retrieve municipal bbox as sf
+#' Retrieves current municipal bbox from OSM
 #'
 #' A wrapper around getbb and returns an sf object saved as an .rds on drive.
 #' NOTE: 
 #' Literature: 
 #' @param city_name character value. name of a city to retrieve the bbox for.
-#' @param OSM_check logical. Standard is FALSE. When true it also retrieves the bbox from OSM and merges the two bboxes. This can be helpful when the lat/long are flipped. However, the OSM API tends to be more picky in rejecting requests and is therefor this argument defaults to F.
+#' @param OSM_check logical. Standard is FALSE. When true it also retrieves the bbox from OSM by ID and merges the two bboxes. 
+#' This can be helpful when the lat/long are flipped. However, the OSM API tends to be more picky in rejecting requests and is therefor this argument defaults to F.
 #' @export
 #' @returns A sf vector bounding box. Also saves a .rds copy to the working directory under MUST_downloaded_data/city_name/municipal_bbox.rds
 #' @examples

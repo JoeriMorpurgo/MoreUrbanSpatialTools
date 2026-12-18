@@ -9,8 +9,9 @@ process_data(
   VI = c("NDVI", "EVI", "MSAVI"),
   VI_interval = NULL,
   VI_method = NULL,
-  VIt_min = "w_youden",
-  VIt_range = NULL
+  VIt_min = "dynamic",
+  VIt_range = NULL,
+  ncore = 1
 )
 }
 \arguments{
@@ -26,11 +27,13 @@ present in cached files.}
 \code{"max"}, \code{"median"}, \code{"90th"}, or \code{"none"}. If \code{NULL}, infers the most
 abundant aggregation method present.}
 
-\item{VIt_min}{Character or numeric. Threshold estimation mode (default
-\code{"w_youden"}) or numeric constant(s) used for clamping VI stacks.}
+\item{VIt_min}{Numeric or "dynamic". Threshold estimation mode (default
+\code{"w_youden"}) or numeric constant(s) used for clamping VI stacks for benchmarking and scenario creation.}
 
 \item{VIt_range}{Optional numeric vector of month numbers (e.g., \code{5:9})
 defining the growing season for monthly or unaggregated VI series.}
+
+\item{ncore}{Integer. Number of cores used for processing. Using too many cores errors or can result into std::bad_alloc}
 }
 \value{
 \code{NULL} invisibly; writes threshold tables (\code{data_VIt.csv}),

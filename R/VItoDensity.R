@@ -11,7 +11,7 @@
 #' @param city_name character. Relates to the place where to look for data.
 #' @param date character. The year of the VI (and optionally LULC-map) to consider. Works only with YYYY-MM-DD format. or numeric year as YYYY format.
 #' @param VI character or terra rast. Character needs to be one of the follow: c("NDVI", "EVI", "MSAVI") and will retrieve this file. If a rast is provided this will be used as VI input.
-#' @param VI_min Numeric OR "Dynamic". Numeric (default = 0.25) sets the minimal threshold value of a VI to be considered 0% vegetation coverage. The dynamic option requires LULC to be downloaded and draws random point in LULC that is and isn't green LULC to determine a threshold. This also produces a plot and some extra information. NOTE: The dynamic approach only takes 1 raster layer. Providing a numeric value allows for the processing of a full Stack.
+#' @param VI_min Numeric OR "dynamic". Numeric (default = 0.25) sets the minimal threshold value of a VI to be considered 0% vegetation coverage. The dynamic option requires LULC to be downloaded and draws random point in LULC that is and isn't green LULC to determine a threshold. This also produces a plot and some extra information. NOTE: The dynamic approach only takes 1 raster layer. Providing a numeric value allows for the processing of a full Stack.
 #' @param VI_max Proportion (defaults to NULL). Defaults to the max present in the VI raster present. Alternatively, user may provide a value between 0-1. This should always be higher than VI_min. 
 #' @param lulc SpatVector from `terra`. Optional land-use/land-cover vector used
 #'   when `VI_min = "dynamic"`. It must contain a `lulc` attribute column
@@ -81,9 +81,7 @@ VItoDensity <- function(city_name,
 if(is.character(date)){year <- lubridate::year(date)} else{year <- date}
 VItype <- "userInput"
 
-# Capture time sequence to add back in later
-orig_time <- terra::time(VI)
-  
+
         #Retrieve VI
         if(is.character(VI)){ #is the VI a character, which indicates retrieval.
           if(VI %in% c("NDVI", "MSAVI", "EVI")){ #this function needs to be upgraded to be more flexible
@@ -95,6 +93,10 @@ orig_time <- terra::time(VI)
           }
         }
     
+  # Capture time sequence to add back in later
+  orig_time <- terra::time(VI)
+
+
   #masks the VI to limit the values picked.
   if(!is.null(maskLayer)){VI <- terra::mask(VI, maskLayer)}
      
@@ -130,35 +132,39 @@ orig_time <- terra::time(VI)
       green_lulc <- c(lulc_info$Value[lulc_info$infrastructure_class== "green"])
       grey_lulc <- c("parking_space", "construction", "prison", "commercial", "parking", "industrial")
       
-      #5000 random points from NDVI raster
+      #10000000 random points from VI raster
       pts <- terra::spatSample(VI, size = 10000000, method = "random", na.rm = TRUE, as.points = TRUE, warn = F)
       VI_vals <- terra::extract(VI, pts)[, 2] #vector with the values
       pts <- terra::project(pts, lulc) #project the points to the LULC map
       
       #check NDVI values by LULC
       ##Green
-      green_lulc_ndvi <- terra::extract(lulc[lulc$lulc%in%green_lulc], pts)
-      green_lulc_ndvi <- stats::na.omit(green_lulc_ndvi)
-      green_lulc_ndvi$ndvi <- VI_vals[green_lulc_ndvi$id.y]
-      density_green <- stats::density(green_lulc_ndvi$ndvi)
-      ngreen <- length(green_lulc_ndvi$ndvi)
+      green_lulc_vi <- terra::extract(lulc[lulc$lulc%in%green_lulc], pts)
+      green_lulc_vi <- stats::na.omit(green_lulc_vi)
+      green_lulc_vi$vi <- VI_vals[green_lulc_vi$id.y]
+      density_green <- stats::density(green_lulc_vi$vi)
+      ngreen <- length(green_lulc_vi$vi)
       ##Water
-      water_lulc_ndvi <- terra::extract(lulc[lulc$lulc%in%water_lulc], pts)
-      water_lulc_ndvi <- stats::na.omit(water_lulc_ndvi) #NDVI outside of LULC file or no LULC present.
-      water_lulc_ndvi$ndvi <- VI_vals[water_lulc_ndvi$id.y]
-      density_water <- stats::density(water_lulc_ndvi$ndvi)
-      nwater <- length(water_lulc_ndvi$ndvi)
+      water_lulc_vi <- terra::extract(lulc[lulc$lulc%in%water_lulc], pts)
+      water_lulc_vi <- stats::na.omit(water_lulc_vi) #NDVI outside of LULC file or no LULC present.
+      water_lulc_vi$vi <- VI_vals[water_lulc_vi$id.y]
+      nwater <- length(water_lulc_vi$vi)
+      if(nwater > 20){
+        density_water <- stats::density(water_lulc_vi$vi)
+      }else{
+        message("Found less than 20 VI values for water land-use/land-cover")
+        }
       ##Grey
-      grey_lulc_ndvi <- terra::extract(lulc[lulc$lulc%in%grey_lulc], pts)
-      grey_lulc_ndvi <- stats::na.omit(grey_lulc_ndvi)
-      grey_lulc_ndvi$ndvi <- VI_vals[grey_lulc_ndvi$id.y]
-      density_grey <- stats::density(grey_lulc_ndvi$ndvi)
-      ngrey <- length(grey_lulc_ndvi$ndvi)
+      grey_lulc_vi <- terra::extract(lulc[lulc$lulc%in%grey_lulc], pts)
+      grey_lulc_vi <- stats::na.omit(grey_lulc_vi)
+      grey_lulc_vi$vi <- VI_vals[grey_lulc_vi$id.y]
+      density_grey <- stats::density(grey_lulc_vi$vi)
+      ngrey <- length(grey_lulc_vi$vi)
       
       
       ### THRESHOLD OPTIMIZATION ####
-      pos_vals <- green_lulc_ndvi$ndvi
-      neg_vals <- grey_lulc_ndvi$ndvi
+      pos_vals <- green_lulc_vi$vi
+      neg_vals <- grey_lulc_vi$vi
       n_pos <- as.numeric(ngreen)
       n_neg <- as.numeric(ngrey)
       
@@ -209,9 +215,15 @@ orig_time <- terra::time(VI)
       
       ### PLOTS ###
       #plot params
-      x_min <- min(c(density_green$x, density_grey$x, density_water$x))
-      x_max <- max(c(density_green$x, density_grey$x, density_water$x))
-      y_max <- max(c(density_green$y, density_grey$y, density_water$y))
+      x_min <- min(c(density_green$x, density_grey$x,
+                     if(nwater > 20){density_water$x}else{NA}),
+                   na.rm = T)
+      x_max <- max(c(density_green$x, density_grey$x,
+                     if(nwater > 20){density_water$x}else{NA}),
+                   na.rm = T)
+      y_max <- max(c(density_green$y, density_grey$y,
+                     if(nwater > 20){density_water$y}else{NA}),
+                   na.rm = T)
       
       
       #user-specified location
@@ -236,11 +248,11 @@ orig_time <- terra::time(VI)
              xlab = "VI", xlim = c(x_min, x_max), ylim = c(0, y_max))
         graphics::polygon(density_green, col = grDevices::rgb(0.13, 0.55, 0.13, 0.3), border = NA)
         
-        if(length(grey_lulc_ndvi$ndvi) > 2) {
+        if(length(grey_lulc_vi$vi) > 2) {
           graphics::lines(density_grey, col = "darkgrey", lwd = 2)
           graphics::polygon(density_grey, col = grDevices::rgb(0.66, 0.66, 0.66, 0.3), border = NA)
         }
-        if(length(water_lulc_ndvi$ndvi) > 2) {
+        if(length(water_lulc_vi$vi) > 20) {
           graphics::lines(density_water, col = "dodgerblue", lwd = 2)
           graphics::polygon(density_water, col = grDevices::rgb(0.12, 0.56, 1, 0.3), border = NA)
         }
@@ -347,25 +359,25 @@ orig_time <- terra::time(VI)
       terra::metags(output) <- c(w_youden_threshold = thresholdGreen_w) #add attribute of the threshold used.
       terra::metags(output) <- c(youden_threshold = thresholdGreen_j)
       terra::metags(output) <- c(threshold_95 = thresholdHigh95)
-      terra::metags(output) <- c(medGrey = stats::median(grey_lulc_ndvi$ndvi))
-      terra::metags(output) <- c(medGreen = stats::median(green_lulc_ndvi$ndvi))
-      terra::metags(output) <- c(medBlue = stats::median(water_lulc_ndvi$ndvi))
+      terra::metags(output) <- c(medGrey = stats::median(grey_lulc_vi$vi))
+      terra::metags(output) <- c(medGreen = stats::median(green_lulc_vi$vi))
+      terra::metags(output) <- c(medBlue = stats::median(water_lulc_vi$vi))
       
       #save the fcv raster
       if(is.null(save_path)){
-      terra::time(output) <- rep(orig_time, terra::nlyr(output))
+      terra::time(output) <- rep(orig_time, length.out = terra::nlyr(output))
       dir.create(paste0("MUST_downloaded_data/",city_name,"/result/VItoDensity/"), showWarnings = F, recursive = T)
       terra::writeRaster(output, filename = paste0("MUST_downloaded_data/",city_name,"/result/VItoDensity/",year,"_",VItype,"_scaled_",VI_min,".tif"),
                          overwrite = T)
       }else{
-        terra::time(output) <- rep(orig_time, terra::nlyr(output))
+        terra::time(output) <- rep(orig_time, length.out = terra::nlyr(output))
         (terra::writeRaster(output, filename = paste0(save_path,".tif"),
                             overwrite = T))}
       
       }
   
     #add in time back
-    terra::time(output) <- rep(orig_time, terra::nlyr(output))
+    terra::time(output) <- rep(orig_time, length.out = terra::nlyr(output))
     
   print("Returning scaled raster")
   return(output)

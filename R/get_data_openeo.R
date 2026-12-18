@@ -296,7 +296,7 @@ if(is.null(pre_download_check_result)){
   
   
   #pulling data and indicator specific clamping
-  cat("Data saved now pulling in R environment")
+  message("Data saved now pulling in R environment")
   resultingRast <- terra::rast(raw_path)
   
   if(indicator %in% c("NDVI", "NDWI","MSAVI", "EVI")){ #values above 1 are urnealistic
@@ -305,20 +305,12 @@ if(is.null(pre_download_check_result)){
   
   if(file_ext == ".nc"){
   #fix the names  
-  raw_names <- names(resultingRast)
-  num_days <- as.numeric(gsub("var_t=","",raw_names))
-  actual_dates <- as.Date("1990-01-01") + num_days
-      
-    #split temp aggregation
-    if(method == "none"){
-      names(resultingRast) <- format(actual_dates, "%Y-%m-%d")
-    }else{
-      names(resultingRast) <- format(actual_dates, "%Y-%m")
-      }
-  
+  names(resultingRast) <- terra::time(resultingRast)
   #save stack
   terra::writeCDF(resultingRast, filename = final_path, overwrite = T)
   }else{
+  yr <- as.numeric(format(as.Date(startdate), "%Y"))
+  terra::time(resultingRast, tstep = "years") <- yr
   terra::writeRaster(resultingRast, filename = final_path, overwrite = T)
   }
   

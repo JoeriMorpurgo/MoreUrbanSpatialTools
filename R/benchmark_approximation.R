@@ -154,11 +154,13 @@ benchmark_approximation <- function(stack,
       if(verbose){message("Evaluating: Spline approximation")}  
       
       #spline prediction
+      time_stack <- terra::time(stack_NA) #this will be double but ok
       stack_pred_spline <- terra::app(stack_NA, fun = spline_pixel,
                                       max_gap = max_gap, max_NA_prop = max_NA_prop,
                                       maxVal = 1, minVal = minVal,
                                       cores = ncore)
-      
+      terra::time(stack_pred_spline) <- time_stack
+      names(stack_pred_spline) <- time_stack
       # Make vector to store predictions
       track_df$y_pred_spline <- 0
       
@@ -174,10 +176,11 @@ benchmark_approximation <- function(stack,
       if(verbose){message("Evaluating: HANTS approximation")}  
       
       #HANTS
+      time_stack <- terra::time(stack_NA)
       stack_pred_HANTS <- HANTS_stack(stack_NA, cores = 8,
                                       freq = HANTS_freq, max_iter = 5, tolerance = 0.1,
                                       max_gap = max_gap, max_NA_prop = max_NA_prop)
-      
+      terra::time(stack_pred_HANTS) <- time_stack
       # Make vector to store predictions
       track_df$y_pred_HANTS <- 0
       

@@ -94,6 +94,8 @@ if(is.null(VIstack)){ #if user does not provide a data stack then search for it.
           subStack[is.na(subStack)] <- 0 #stack now represents 0-100$ fcv for all cells.
           }
         
+        masked_list <-list()
+        
         #mask
         for(year in unique(lubridate::year(terra::time(subStack)))){
         idx <- which(lubridate::year(terra::time(subStack))==year) #find layers corresponding to the year
@@ -105,17 +107,16 @@ if(is.null(VIstack)){ #if user does not provide a data stack then search for it.
               maskBorder <- MUST::get_urban_border(city_name = city_name, date = year, bufferSize = 500)
             }
             
-            subStack[[idx]] <- terra::mask(subStack[[idx]], maskBorder, #dynamic border maks
-                                         filename = tempfile(fileext = ".tif"),
-                                         overwrite = T)
+            masked_list[[as.character(year)]] <- terra::mask(subStack[[idx]], maskBorder) #mask
             message("Dynamic masked for ", year)
         }
+        combinedStack <- terra::rast(masked_list)
         message(paste0("Finish dynamic masking for scenario ",scenario, " using VI:",q, " at border:",border))
         
         
         
         #save to list with fcv stacks
-        stacks[[paste0(q,"_",border,"_",scenario)]] <- subStack
+        stacks[[paste0(q,"_",border,"_",scenario)]] <- combinedStack
    
       }#end BORDER loop
      }#END SCENARIOS LOOP
@@ -143,6 +144,9 @@ message("Starting the spatio-temporal analysis")
   ### GLOBAL ASSESSMENT OF URBAN GREEN ###
   ########################################
 if(TotalVegetationCoverage){
+  
+  message("Starting total coverage analysis")
+  
   #df to save results to
   densityDf <- data.frame(tvc = numeric(),
                           month = character(),
@@ -176,12 +180,16 @@ if(TotalVegetationCoverage){
              showWarnings = F, recursive = T) #to make the directory
   data.table::fwrite(densityDf, file = paste0("./MUST_downloaded_data/",city_name,"/result/tvc/tvcData_",
                                       format(Sys.time(), "%d-%b-%Y %H.%M"),"_.csv"))
+  
+  message("Finished total coverage analysis")
 }
 
   ##########################################
   ### DYNAMIC ASSESSMENT OF CONNECTIVITY ###
   ##########################################
 if(connectivityAnalysis){
+  
+  message("Starting connectivity analysis")
   
   #params for multiprocess
   thresholds <- c(0.3, 0.5, 0.7)
@@ -214,7 +222,7 @@ if(connectivityAnalysis){
       
       # Create isolated directory for individual layer files
       temp_dir <- file.path(tempdir(), paste0("rast_split_", Sys.getpid()))
-      if (!dir.exists(temp_dir)) dir.create(temp_dir, recursive = TRUE)
+      if (!dir.exists(temp_dir)) dir.create(temp_dir, showWarnings = F, recursive = TRUE)
       layer_files <- sprintf(file.path(temp_dir, "layer_%03d.tif"), seq_len(n_layers))
       for (i in seq_len(n_layers)) {
         terra::writeRaster(r[[i]], filename = layer_files[i], overwrite = TRUE)
@@ -248,7 +256,7 @@ if(connectivityAnalysis){
             if (nrow(res_class1) == 0) return(NULL)
             
             res_class1 |>
-              tidyr::pivot_wider(res_class1, names_from = "metric", values_from = "value") |>
+              tidyr::pivot_wider(names_from = "metric", values_from = "value") |>
               dplyr::mutate(
                 layer = i,
                 month = time_vec[i],
@@ -278,13 +286,15 @@ if(connectivityAnalysis){
       data.table::fwrite(as.data.frame(connectivity_df), file = paste0("./MUST_downloaded_data/",city_name,"/result/connectivity/",
                                                            nameParts[[1]][1],"_",nameParts[[1]][2],"_",nameParts[[1]][3],".csv"))
   }
-  
+  message("Finished connectivity analysis")
 }
   ############################################
   ### Calculate structural metric annually ###
   ############################################
 if(deltaStatistics){
 
+  message("Starting delta statistics analysis")
+  
   for(nm in names(stacks)){
   
   stack <- stacks[[nm]] #pull the stack
@@ -408,7 +418,8 @@ if(deltaStatistics){
   moran_dt <- as.data.frame(data.table::rbindlist(autocor_results))
   
   #write away
-  dir.create(path = paste0("./MUST_downloaded_data/",city_name,"/result/deltaStats/"))
+  dir.create(path = paste0("./MUST_downloaded_data/",city_name,"/result/deltaStats/"),
+             showWarnings = F)
   data.table::fwrite(moran_dt, file = paste0("./MUST_downloaded_data/",city_name,"/result/deltaStats/moran_",VI,"_",border,"_",scenario,".csv"))
   data.table::fwrite(all_counts, file = paste0("./MUST_downloaded_data/",city_name,"/result/deltaStats/counts_",VI,"_",border,"_",scenario,".csv"))
   
@@ -416,6 +427,8 @@ if(deltaStatistics){
   #gc 
   gc(verbose = FALSE)
   }
+  message("Finished delta statistics analysis")
+  
 } #end delta statistics
 
 

@@ -5,6 +5,7 @@
 #' NOTE: 
 #' Literature: 
 #' @param object Geospatial object. This can be sf, raster or terra object.
+#' @param verbose Logical. True for report on reprojection of the CRS.
 #' @export
 #' @examples
 #' library(sf)
@@ -28,7 +29,8 @@
 #' terra::crs(r_utm, describe = TRUE)$code
 
 
-project_to_local_utm <- function(object) {
+project_to_local_utm <- function(object,
+                                 verbose = F) {
   # 1. Check the object type and dynamically find its geographic center
   if (inherits(object, c("sf", "sfc"))) { #if it is a sf object
     if (is.na(sf::st_crs(object))) stop("Object is missing a coordinate reference system (CRS).") #and had CRS
@@ -69,7 +71,7 @@ project_to_local_utm <- function(object) {
   epsg_code <- if (lat >= 0) 32600 + utm_zone else 32700 + utm_zone
   target_crs <- paste0("EPSG:", epsg_code)
   
-  message(paste("Projecting object to local UTM zone:", target_crs))
+  if(verbose){message(paste("Projecting object to local UTM zone:", target_crs))}
   
   # 3. Project the object back using its native package method
   if (inherits(object, c("sf", "sfc"))) {

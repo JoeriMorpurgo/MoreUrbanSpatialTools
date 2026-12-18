@@ -16,10 +16,11 @@
 #' @param VI_method Optional character. Temporal aggregation method filter:
 #'   `"max"`, `"median"`, `"90th"`, or `"none"`. If `NULL`, infers the most
 #'   abundant aggregation method present.
-#' @param VIt_min Character or numeric. Threshold estimation mode (default
-#'   `"w_youden"`) or numeric constant(s) used for clamping VI stacks.
+#' @param VIt_min Numeric or "dynamic". Threshold estimation mode (default
+#'   `"w_youden"`) or numeric constant(s) used for clamping VI stacks for benchmarking and scenario creation.
 #' @param VIt_range Optional numeric vector of month numbers (e.g., `5:9`)
 #'   defining the growing season for monthly or unaggregated VI series.
+#' @param ncore Integer. Number of cores used for processing. Using too many cores errors or can result into std::bad_alloc
 #' @export
 #' @returns `NULL` invisibly; writes threshold tables (`data_VIt.csv`),
 #'   `VItoDensity` outputs, approximation benchmark metrics, and base/scenario
@@ -40,8 +41,11 @@ process_data <- function(city_name,
                          VI = c("NDVI", "EVI", "MSAVI"),
                          VI_interval = NULL,
                          VI_method = NULL,
-                         VIt_min = "w_youden",
-                         VIt_range = NULL){
+                         VIt_min = "dynamic",
+                         VIt_range = NULL,
+                         ncore = 1){
+  
+  if(is.null(VIt_range)){return(message("Error: Please set a VIt_range"))}
   
   ##################
   ### Data check ###
@@ -78,7 +82,7 @@ process_data <- function(city_name,
           aggre = VI_files_aggre,
           none = VI_files
         )
-        max_idx <-which.max(length(vec_list))
+        max_idx <-which.max(lengths(vec_list))
         largest_vec <- vec_list[[max_idx]]
         
         #Status message
@@ -163,6 +167,7 @@ process_data <- function(city_name,
       
       
       #Pick user-assigned method OR most common aggregation method as files to use in processing and analysis
+      if(!VI_interval == "none"){
       if(is.null(VI_method)){
         
         #status
@@ -181,7 +186,7 @@ process_data <- function(city_name,
           max = sum(maxCount),
           `90th` = sum(`90thCount`)
         )
-        max_idx <-which.max(length(vec_list))
+        max_idx <-which.max(unlist(vec_list))
         largest_vec <- vec_list[[max_idx]]
         
         #Status message
@@ -208,7 +213,7 @@ process_data <- function(city_name,
       } else { #user assigned temporal aggregation method
         #pull vector from previous block
         VIsearch_files <- get(paste0(VIsearch,"_files"))
-        VIsearch_files <- stringr::str_detect(VIsearch_files, pattern = VI_method)
+        VIsearch_files <- VIsearch_files[stringr::str_detect(VIsearch_files, pattern = VI_method)]
         
         
                 #fail-safe
@@ -222,8 +227,9 @@ process_data <- function(city_name,
                VIsearch_files)
         
       }#end block for temporal aggregation method
+      } #end VI_interval == none
     } #end code block for finding VI files from cache
-  rm(VI_files)
+
       
   #identify the temporal range of the data
   filename_objects <- ls()[stringr::str_detect(ls(), pattern= "_files")]
@@ -305,8 +311,8 @@ process_data <- function(city_name,
   
   
   #check the tVI for every VI
-  for (q in VI[2]){ # VI loop
-    for(year in temporalRange[3:5]){
+  for (q in VI){ # VI loop
+    for(year in temporalRange){
     
     #status
     message(paste("Estimating the VI threshold (VIt) for",q,"in",city_name,"for",year))
@@ -336,6 +342,10 @@ process_data <- function(city_name,
         rastAnn <- terra::tapp(rast, index = "years", fun = "median", na.rm = T)
       }
     }
+    
+    if(VI_interval == "aggregated"){
+      rastAnn <- rast
+    }
       
     #get thresholds pet border type
     for(x in c("u","m")){ #border loop
@@ -348,9 +358,17 @@ process_data <- function(city_name,
       lulc <- MUST::project_to_local_utm(get(paste0("lulc_",city_name,year))) #reproject
       lulcRast <- terra::rasterize(lulc, y = rastAnn, field = "lulc")
       lulcRast <- terra::mask(lulcRast, project_to_local_utm(get(paste0(x,"border_",city_name,year))))
-      countGrey <- lulcRast$lulc %in% lulc_info$Value[lulc_info$infrastructure_class=="grey"] 
-      countGreen <- lulcRast$lulc %in% lulc_info$Value[lulc_info$infrastructure_class=="green"]
-      countBlue <- lulcRast$lulc %in% lulc_info$Value[lulc_info$infrastructure_class=="blue"]
+      lulcLayer <- terra::subset(lulcRast, "lulc")
+      countGrey <- terra::subst(lulcLayer,
+                                       lulc_info$Value[lulc_info$infrastructure_class=="grey"], 1,
+                                       others = NA) #subset grey classes
+      countGreen <- terra::subst(lulcLayer,
+                                lulc_info$Value[lulc_info$infrastructure_class=="green"], 1,
+                                others = NA) #subset grey classes #subset green classes
+      countBlue <- terra::subst(lulcLayer,
+                                lulc_info$Value[lulc_info$infrastructure_class=="blue"], 1,
+                                others = NA) #subset grey classes #subset blue classes
+
       
       #scale VI and omit non vegetated cells according to threshold
       VIdens <- MUST::VItoDensity(city_name = city_name, #city
@@ -367,6 +385,9 @@ process_data <- function(city_name,
       cellNum <- terra::ncell(VIdens)
       
       
+      #metags
+      tags <- terra::metags(VIdens)
+      
       #save outcome
       dataVIt <- dataVIt |> tibble::add_row(VI = q,
                                  year = year,
@@ -374,20 +395,23 @@ process_data <- function(city_name,
                                  city = city_name,
                                  sclMasked = sclMasked,
                                  cells = cellNum,
-                                 threshold_wy = as.numeric(terra::metags(VIdens)[[1,2]]),
-                                 threshold_y = as.numeric(terra::metags(VIdens)[[2,2]]),
-                                 threshold_95 = as.numeric(terra::metags(VIdens)[[3,2]]),
-                                 countGrey = as.numeric(terra::global(as.numeric(countGrey)==1, "sum", na.rm = T)),
-                                 countGreen = as.numeric(terra::global(as.numeric(countGreen)==1, "sum", na.rm = T)),
-                                 countBlue = as.numeric(terra::global(as.numeric(countBlue)==1, "sum", na.rm = T)),
-                                 medianVIgrey = as.numeric(terra::metags(VIdens)[[4,2]]),
-                                 medianVIgreen = as.numeric(terra::metags(VIdens)[[5,2]]),
-                                 medianVIblue = as.numeric(terra::metags(VIdens)[[6,2]])
-      )
+                                 threshold_wy = as.numeric(tags$value[tags$name=="w_youden_threshold"]),
+                                 threshold_y = as.numeric(tags$value[tags$name=="youden_threshold"]),
+                                 threshold_95 = as.numeric(tags$value[tags$name=="threshold_95"]),
+                                 countGrey = as.numeric(terra::global(countGrey, "sum", na.rm = T)),
+                                 countGreen = as.numeric(terra::global(countGreen, "sum", na.rm = T)),
+                                 countBlue = as.numeric(terra::global(countBlue, "sum", na.rm = T)),
+                                 medianVIgrey = as.numeric(tags$value[tags$name=="medGrey"]),
+                                 medianVIgreen = as.numeric(tags$value[tags$name=="medGreen"]),
+                                 medianVIblue = if("medBlue" %in% terra::metags(VIdens)$name){
+                                   as.numeric(tags$value[tags$name=="medBlue"])}else{NA})
+      
 
       } #Border loop
     } # Year loop
   } # VI loop
+  
+  message("Estimated VIt and saved the table under the result folder")
   dir.create(paste0("./MUST_downloaded_data/",city_name,"/result/thresholds"), showWarnings = F, recursive = T)
   data.table::fwrite(dataVIt, file = paste0("./MUST_downloaded_data/",city_name,"/result/thresholds/data_VIt.csv"))
 
@@ -398,13 +422,12 @@ process_data <- function(city_name,
   ##############################################
   
   for(q in VI){ #create scenarios for the VIs
-    for(border in c("u","m"))
     
     #Pull full VI stack for imputation and scenario creation
-    VIstack <- terra::rast(get(paste0(q,"_files")))
-    # fill in missing timesteps
-    VIstackTime <- MUST::fill_missing_layers(VIstack)
+    VIstack <- stack_rasters_equalise_extent(get(paste0(q,"_files")))
+    VIstackTime <- MUST::fill_missing_layers(VIstack, interval = "auto") # fill in missing timesteps
     
+    for(border in c("u","m")){
     for(year in temporalRange) { #dynamically mask every layer of the stack by annual masks
       
       #grab the border
@@ -436,7 +459,7 @@ process_data <- function(city_name,
                                  overwrite = T)
       }
       
-      if(year == utils::tail(unique(lubridate::year(terra::time(VIstackTime))), n = 1)){print("Finished masking dyanmically")}
+      if(year == utils::tail(unique(lubridate::year(terra::time(VIstackTime))), n = 1)){message("Finished masking dyanmically")}
     } #end loop annual dyanmic masking
     
     
@@ -453,21 +476,29 @@ process_data <- function(city_name,
     VIstackCl <- terra::clamp(VIstackTime, lower = thresholdVI, upper = 1, values = F)
     
     #benchmark interpolation methods for the stack and put them in a list
-    resultBenchmark <- MUST::benchmark_approximation(
-      VIstackCl,
-      methods = c("linear",
-                  "spline",
-                  "HANTS",
-                  "ND"),
-      prop_NA = 0.01,
-      verbose = T,
-      ncore = 8,
-      HANTS_freq = length(unique(lubridate::year(terra::time(VIstackTime)))), #data is monthly, so 12 for 1 freq (annual hz)
-      max_gap = 4,
-      max_NA_prop = 0.5,
-      maxVal = 1, minVal = 0
-    )
+    resultBenchmark <- NULL
+    prop_NA_start <- 0.01
+    while(is.null(resultBenchmark)){ #Keep benchmarking 
+      resultBenchmark <- MUST::benchmark_approximation(
+        VIstackCl,
+        methods = c("linear",
+                    "spline",
+                    "HANTS",
+                    "ND"),
+        prop_NA = prop_NA_start,
+        verbose = T,
+        ncore = ncore,
+        HANTS_freq = length(unique(lubridate::year(terra::time(VIstackTime)))), #data is monthly, so 12 for 1 freq (annual hz)
+        max_gap = 4,
+        max_NA_prop = 0.5,
+        maxVal = 1, minVal = 0
+      )
+      
+      if(!is.null(resultBenchmark)){break} #until we have results
+      # Otherwise increase NA proportion to test
+      prop_NA_start <- prop_NA_start + 0.05
     
+    }
     
     dir.create(paste0("./MUST_downloaded_data/",city_name,"/result/approximationMetrics/"),
                showWarnings = F, recursive = T)
@@ -518,8 +549,9 @@ process_data <- function(city_name,
           rm(altScenario) #cleanup
           
         } #end scenarios loop
-  }
+  } #border loop
+  
+  } #VI loop
   
   
-  
-}
+} #function end

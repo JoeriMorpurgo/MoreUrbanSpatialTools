@@ -1,0 +1,330 @@
+---
+title: "Processing Cached VI, Boundary, and LULC Data"
+author: "Joeri Morpurgo, Leiden University, j.morpurgo@cml.leidenuniv.nl"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Processing Cached VI, Boundary, and LULC Data}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  eval = FALSE,
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+# Overview
+Normally, process_data() takes cached files under ./MUST_downloaded_data/<city_name>/ and runs a five-stage post-processing pipeline:
+
+1. File discovery & temporal selection: Finds municipal borders, LULC layers, and VI rasters (NDVI, EVI, MSAVI), filters by VI_interval ("monthly", "aggregated", "none") and VI_method ("max", "median", "90th"), and finds the overlapping year range across inputs.
+
+2. Spatial alignment & urban borders: Loads annual municipal borders and LULC layers, then derives annual urban borders with MUST::get_urban_border().
+
+3. Threshold estimation (VIt): Subsets VI stacks to the growing season (VIt_range), masks to urban ("u") or municipal ("m") borders, runs MUST::VItoDensity(), and writes ./MUST_downloaded_data/<city_name>/result/thresholds/data_VIt.csv.
+
+4. Gap-filling & benchmarking: Fills missing timesteps via MUST::fill_missing_layers(), applies dynamic border and water (blue) masks, clamps values to VIt_min, and compares gap-filling methods via MUST::benchmark_approximation().
+
+5. Base & error scenarios: Saves the top-performing stack as <VI>_<border>_base.tiff and writes scenario GeoTIFFs (-2, -1, 1, 2 times RMSE plus Bias on interpolated cells) under ./MUST_downloaded_data/<city_name>/result/scenarios/.
+
+In this vignette, we also show simple examples with simulated data to showcase the function without cached files
+
+# Packages
+We load MUST alongside the spatial, tabular, and date packages used inside process_data().
+```{r setup, echo = T, results='hide'}
+library(MUST)
+library(terra)
+library(sf)
+library(dplyr)
+library(tidyr)
+library(lubridate)
+library(data.table)
+library(stringr)
+```
+
+#Simulated dataset
+To run the unwrapped steps without external downloads, we create a temporary working directory and populate a small synthetic dataset for "SimCity, Netherlands" across 2021:2023 with monthly NDVI and EVI rasters, municipal borders, LULC polygons, and lulc_info lookup metadata.
+
+```{r}
+sim_root <- tempfile("must_sim_")
+dir.create(sim_root, recursive = TRUE)
+old_wd <- getwd()
+setwd(sim_root)
+
+city_name <- "SimCity, Netherlands"
+years_sim <- 2021:2023
+city_dir <- file.path(".", "MUST_downloaded_data", city_name)
+
+for (sub in c("NDVI", "EVI", "result/VItoDensity", "result/thresholds", "result/scenarios")) {
+  dir.create(file.path(city_dir, sub), recursive = TRUE, showWarnings = FALSE)
+}
+
+# Match VItoDensity()'s grey_lulc strings and green/blue classes so all three density curves populate
+lulc_info <- data.frame(
+  Value = c("industrial", "grass", "water"),
+  infrastructure_class = c("grey", "green", "blue"),
+  stringsAsFactors = FALSE
+)
+
+m_poly <- sf::st_polygon(list(rbind(c(0, 0), c(4000, 0), c(4000, 4000), c(0, 4000), c(0, 0))))
+m_sf <- sf::st_sf(id = 1L, geometry = sf::st_sfc(m_poly, crs = 28992))
+
+lulc_sf <- sf::st_sf(
+  lulc = c("industrial", "grass", "water"),
+  geometry = sf::st_sfc(
+    sf::st_polygon(list(rbind(c(0, 0), c(1600, 0), c(1600, 3200), c(0, 3200), c(0, 0)))),
+    sf::st_polygon(list(rbind(c(1600, 0), c(4000, 0), c(4000, 4000), c(1600, 4000), c(1600, 0)))),
+    sf::st_polygon(list(rbind(c(0, 3200), c(1600, 3200), c(1600, 4000), c(0, 4000), c(0, 3200))))
+  ),
+  crs = 28992
+)
+lulc_vect <- terra::vect(lulc_sf)
+
+for (yr in years_sim) {
+  saveRDS(m_sf, file.path(city_dir, paste0("municipal_border_", yr)))
+  terra::writeVector(lulc_vect, file.path(city_dir, paste0("lulc", yr, ".gpkg")), overwrite = TRUE)
+}
+
+dates_seq <- seq.Date(as.Date("2021-01-01"), as.Date("2023-12-01"), by = "month")
+set.seed(42)
+
+make_vi_stack <- function(shift = 0.05) {
+  layers <- lapply(seq_along(dates_seq), function(i) {
+    r <- terra::rast(nrows = 120, ncols = 120, xmin = 0, xmax = 4000, ymin = 0, ymax = 4000, crs = "EPSG:28992")
+    season <- 0.35 + 0.30 * sin(2 * pi * (lubridate::month(dates_seq[i]) - 3) / 12) + shift
+    vals <- matrix(season + rnorm(120 * 120, sd = 0.05), nrow = 120, ncol = 120)
+    if (i %% 4 == 0) vals[20:30, 20:30] <- NA
+    terra::values(r) <- pmax(-0.1, pmin(0.95, as.vector(vals)))
+    r
+  })
+  s <- terra::rast(layers)
+  terra::time(s) <- as.POSIXct(dates_seq, tz = "UTC")
+  s
+}
+
+terra::writeRaster(make_vi_stack(0.05), file.path(city_dir, "NDVI/NDVI_2021_2023_monthly_median.tif"), overwrite = TRUE)
+terra::writeRaster(make_vi_stack(0.00), file.path(city_dir, "EVI/EVI_2021_2023_monthly_median.tif"), overwrite = TRUE)
+list.files(city_dir, recursive = TRUE)
+```
+
+# Retrieve files
+
+First, process_data() scans ./MUST_downloaded_data/<city_name>/ for municipal borders, LULC layers, and VI files (excluding "_raw" files). When VI_interval or VI_method is NULL, it checks file naming patterns ("monthly", "max", "median", "90th") and intersects the numeric year spans across all selected VIs.
+
+```{r}
+VI <- c("NDVI", "EVI")
+VI_interval <- NULL
+VI_method <- NULL
+
+municipal_files <- list.files(
+  path = file.path(".", "MUST_downloaded_data", city_name),
+  pattern = "municipal_border_",
+  full.names = TRUE
+)
+lulc_files <- list.files(
+  path = file.path(".", "MUST_downloaded_data", city_name),
+  pattern = "lulc",
+  full.names = TRUE
+)
+
+selected_vi_files <- list()
+ranges_df <- data.frame(
+  datatype = character(),
+  start = numeric(),
+  end = numeric(),
+  stringsAsFactors = FALSE
+)
+
+for (vi_name in VI) {
+  files <- list.files(
+    path = file.path(".", "MUST_downloaded_data", city_name, vi_name),
+    full.names = TRUE
+  )
+  files <- files[!stringr::str_detect(files, "_raw")]
+
+  if (is.null(VI_interval)) {
+    m_files <- files[stringr::str_detect(files, "monthly")]
+    non_m <- files[!stringr::str_detect(files, "monthly")]
+    agg_files <- non_m[grepl("max|median|90th", non_m)]
+    none_files <- non_m[!grepl("max|median|90th", non_m)]
+
+    buckets <- list(monthly = m_files, aggregated = agg_files, none = none_files)
+    best_idx <- which.max(lengths(buckets))
+    files <- buckets[[best_idx]]
+  } else if (VI_interval == "monthly") {
+    files <- files[stringr::str_detect(files, "monthly")]
+  } else if (VI_interval == "aggregated") {
+    files <- files[!stringr::str_detect(files, "monthly") & grepl("max|median|90th", files)]
+  } else if (VI_interval == "none") {
+    files <- files[!grepl("max|median|90th", files)]
+  }
+
+  if (!is.null(VI_method)) {
+    files <- files[str_detect(files, VI_method)]
+  }
+
+  selected_vi_files[[vi_name]] <- files
+  yrs_parsed <- readr::parse_number(basename(files))
+  yrs_parsed <- yrs_parsed[!is.na(yrs_parsed) & is.finite(yrs_parsed)]
+  ranges_df <- rbind(
+    ranges_df,
+    data.frame(datatype = vi_name, start = min(yrs_parsed), end = max(yrs_parsed))
+  )
+}
+
+temporalRange <- seq(max(ranges_df$start), min(ranges_df$end))
+ranges_df
+temporalRange
+```
+
+#estimate urban border
+Next, for each year in temporalRange, process_data() reads the municipal border and LULC layer, then calls MUST::get_urban_border() to delineate the urban boundary (uborder_*) using buffering, urban share thresholding, and gap bridging.
+```{r}
+for (yr in temporalRange) {
+  m_border <- readRDS(file.path(".", "MUST_downloaded_data", city_name, paste0("municipal_border_", yr)))
+  lulc_yr <- terra::vect(file.path(".", "MUST_downloaded_data", city_name, paste0("lulc", yr, ".gpkg")))
+
+  # Derives the urban border from LULC and spatial parameters
+  u_border <- MUST::get_urban_border(
+    city_name = city_name,
+    date = yr,
+    bufferSize = 500,
+    thresholdUrban = 0.5,
+    gap_bridge_distance = 1000,
+    gap_filling = TRUE,
+    LULC = lulc_yr,
+    save = TRUE
+  )
+}
+
+plot(vect(project_to_local_utm(m_border)))
+plot(u_border)
+```
+
+# Estimating Vegatation Index Thresholds
+In the threshold stage, process_data() subsets monthly or unaggregated VI layers to VIt_range (for example, growing-season months 5:9), aggregates to an annual composite with terra::tapp(..., fun = "median"), masks to urban ("u") and municipal ("m") borders, calls MUST::VItoDensity(), and records metrics in data_VIt.csv.
+
+```{r}
+VIt_range <- 5:9
+ndvi_full <- terra::rast(selected_vi_files[["NDVI"]])
+
+# Subset to growing season (May-September) and aggregate per year
+month_idx <- as.numeric(format(terra::time(ndvi_full), "%m"))
+growing_stack <- ndvi_full[[month_idx %in% VIt_range]]
+ndvi_growing_median <- terra::tapp(growing_stack, index = "years", fun = "median", na.rm = TRUE)
+names(ndvi_growing_median)
+
+# Inside the loop over VI, year, and border ("u" / "m"):
+masked_vi <- terra::mask(MUST::project_to_local_utm(ndvi_growing_median[[1]]), MUST::project_to_local_utm(m_sf))
+
+vi_dens <- MUST::VItoDensity(
+  city_name = city_name,
+  date = 2021,
+  VI = masked_vi,
+  lulc = lulc_vect,
+  VI_min = "dynamic",
+  figure = file.path(".", "MUST_downloaded_data", city_name, "result", "VItoDensity", "VIt_m_NDVI_2021"),
+  save_fcv = c("95_sens", "w_youden", "youden"),
+  save_path = file.path(".", "MUST_downloaded_data", city_name, "result", "VItoDensity", "VIt_m_NDVI_2021")
+)
+
+#had three different options for VI estimation
+terra::plot(vi_dens)
+
+# Which should be subset for some of the downstream analysis
+vi_w_youden <- terra::subset(vi_dens, "VI_scaled_w_youden")
+```
+
+# Gap filling & benchmarking
+
+In the approximation block, process_data() takes the full VI stack, fills missing steps via MUST::fill_missing_layers(), masks each layer by annual border and water (blue) LULC features, clamps values against VIt_min (either a numeric constant or the median threshold_wy from data_VIt.csv), and benchmarks gap-filling methods with MUST::benchmark_approximation().
+
+```{r}
+#adds in empty layers if any timesteps are missing
+vi_filled <- MUST::fill_missing_layers(ndvi_full) 
+
+# Demonstrate dynamic water masking using the synthetic blue LULC polygon
+blue_lulc <- subset(lulc_vect, lulc_vect$lulc %in% lulc_info$Value[lulc_info$infrastructure_class == "blue"])
+ndvi_no_water <- terra::mask(vi_filled, blue_lulc, inverse = TRUE)
+
+# Clamp values above a threshold (e.g., 0.25) and bound to [0, 1]
+# Here we pick an industry standard lower bound for clamping
+# As a better alternative, you may pick a threshold from the VItoDensity function, which is evidence/data based lower threshold.
+ndvi_clamped <- terra::clamp(ndvi_no_water, lower = 0.25, upper = 1, values = FALSE)
+
+#find you file in the MUST_downloaded_data folder OR attached to the VItoDensity output
+metags(vi_dens) #shows the thresholds calculated
+VIt_data_threshold <- metags(vi_dens)[1,2]# we pick weighted youden
+
+ndvi_clamped <- terra::clamp(ndvi_no_water,
+                             lower = as.numeric(VIt_data_threshold), upper = 1)
+terra::global(ndvi_clamped, "mean", na.rm = TRUE)
+
+
+# We only want to interpolated or approximate the values of missing cells.
+# Therefore, we put the clamped VI raster stack in, instead of the full stack.
+bench <- MUST::benchmark_approximation(
+  ndvi_clamped,
+  methods = c("linear", "spline", "HANTS", "ND"),
+  prop_NA = 0.01,
+  verbose = TRUE,
+  ncore = 8,
+  HANTS_freq = length(unique(lubridate::year(terra::time(vi_filled)))),
+  max_gap = 4,
+  max_NA_prop = 0.5,
+  maxVal = 1,
+  minVal = 0
+)
+
+#investigate the resulting benchmark and stacks.
+# first part of the list are the metrics benchmarking the interpolation methods.
+# Ideally, you used the benchmark with the best R2 (or other metric), as basis for interpolation.
+bench$metrics #The best method is not save automatically to the folder, but the user can extract and save it 
+
+bestMethodVIstack <- bench[[which.max(bench$metrics$R2)]]
+# and save as such
+# terra::writeRaster(bestMethodVIstack, filename = "location")
+
+```
+
+
+# Scenario creation
+
+Finally, process_data() selects the gap-filling method with the highest R2, saves it as <VI>_<border>_base.tiff, and creates four perturbed scenario rasters (scenario in c(-2, -1, 1, 2)) for cells that were interpolated (is_interpolated): Base approximation value (RMSE * scenario) + Bias.
+
+Below is a self-contained example of that exact scenario adjustment on a small mock stack:
+
+```{r}
+scen_dir <- file.path(".", "MUST_downloaded_data", city_name, "result", "scenarios")
+dir.create(scen_dir, recursive = TRUE, showWarnings = FALSE)
+
+# Check which cells we interpolated
+orig_with_na <-  ndvi_full
+orig_with_na[1:5, 1:5, 1] <- NA
+is_interp <- is.na(orig_with_na) & !is.na(bestMethodVIstack)
+
+# Write scenario layers (-2, -1, 1, 2 * RMSE + Bias on interpolated cells)
+rmse_val <- bench$metrics$RMSE[which.max(bench$metrics$R2)] # Get RMSE from best interpolation method
+bias_val <- bench$metrics$Bias[which.max(bench$metrics$R2)] # Get Bias from best interpolation method
+
+#Calculate alternative scenarios based on known errors and bias.
+for (sc in c(-2, -1, 1, 2)) {
+  alt <- terra::ifel(is_interp, bestMethodVIstack + (rmse_val * sc) + bias_val, bestMethodVIstack)
+  out_path <- file.path(scen_dir, paste0("NDVI_m_", sc, ".tiff")) #save alternative scenarios to where you like
+  terra::clamp(alt, lower = 0, upper = 1, values = TRUE, filename = out_path, overwrite = TRUE) #clamp it
+}
+
+list.files(scen_dir) #place where alternative scenarios are put.
+```
+
+#restore old WD and unlink files
+Restore the original working directory and remove temporary simulation files.
+
+```{r}
+setwd(old_wd)
+unlink(sim_root, recursive = TRUE)
+```
+

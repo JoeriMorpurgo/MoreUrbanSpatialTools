@@ -15,7 +15,10 @@
 fill_missing_layers <- function(r, interval = "month") {
   
   # Extract timestamps
-  existing_times <- as.Date(terra::time(r))
+  times <- terra::time(r)
+  if(all(nchar(times)==4)){times <- paste0(times,"-01-01")}
+  existing_times <- as.Date(times)
+  
   if (all(is.na(existing_times))) {
     stop("The input SpatRaster has no valid time metadata assigned.")
   }
